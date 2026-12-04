@@ -13,6 +13,7 @@ import com.itsjustajack.creativehelper.data.RepoStore
 import com.itsjustajack.creativehelper.data.Shelf
 import com.itsjustajack.creativehelper.data.Snippet
 import com.itsjustajack.creativehelper.engine.IdeaEngine
+import com.itsjustajack.creativehelper.engine.Learner
 import com.itsjustajack.creativehelper.engine.NameMaker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -77,11 +78,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             val (book, repos) = withContext(Dispatchers.IO) {
+                loadBuiltInKnowledge()
                 learned = repoStore.snippets()
                 bookStore.load() to repoStore.list()
             }
             _state.update { it.copy(loading = false, book = book, repos = repos) }
         }
+    }
+
+    /** Reads the knowledge file that ships inside the app. */
+    private fun loadBuiltInKnowledge() {
+        runCatching {
+            val o = org.json.JSONObject(getApplication<Application>().assets.open("knowledge.json").bufferedReader().readText())
+            val slop = o.getJSONArray("slop")
+            Learner.setSlop(List(slop.length()) { slop.getString(it) })
+            val tips = o.getJSONObject("tips")
+            ideas.builtInTips = tips.keys().asSequence().flatMap { topic ->
+                val a = tips.getJSONArray(topic)
+                (0 until a.length()).asSequence().map {
+                    val t = a.getJSONObject(it)
+                    Snippet(topic, t.getString("s"), t.getString("r"))
+                }
+            }.toList()
+        }.onFailure { android.util.Log.w("CreativeHelper", "Built-in knowledge did not load", it) }
     }
 
     private fun changeBook(change: (Book) -> Book) {

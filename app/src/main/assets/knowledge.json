@@ -1,0 +1,723 @@
+{
+ "slop": [
+  "actually",
+  "actually matters",
+  "as we'll see",
+  "at its core",
+  "at the end of the day",
+  "but that's another post",
+  "can we talk about",
+  "creeps in",
+  "crucially",
+  "deeply",
+  "dressed up as",
+  "full stop",
+  "fundamentally",
+  "genuinely",
+  "here's that",
+  "here's the problem though",
+  "here's the thing",
+  "here's this",
+  "here's what",
+  "here's what i find interesting",
+  "here's what/this/that",
+  "here's why",
+  "here's why that matters",
+  "hint",
+  "honestly",
+  "i promise",
+  "i want to explore",
+  "i'll say it again",
+  "i'm going to be honest",
+  "importantly",
+  "in a world where",
+  "in this section, we'll",
+  "in today's",
+  "inevitably",
+  "inherently",
+  "interestingly",
+  "it turns out",
+  "it's worth noting",
+  "just",
+  "let me be clear",
+  "let me walk you through",
+  "let that sink in",
+  "literally",
+  "make no mistake",
+  "period",
+  "plot twist",
+  "really",
+  "simply",
+  "spoiler",
+  "the consequences are real",
+  "the implications are significant",
+  "the pattern:",
+  "the real  is",
+  "the reality is",
+  "the reasons are structural",
+  "the rest of this essay explains",
+  "the stakes are high",
+  "the truth is",
+  "the uncomfortable truth is",
+  "they exist, i promise",
+  "this is genuinely hard",
+  "this is the deepest problem",
+  "this is what leadership actually looks like",
+  "this is what x actually looks like",
+  "this matters because",
+  "truly",
+  "when it comes to",
+  "x is a feature, not a bug",
+  "you already know this, but"
+ ],
+ "tips": {
+  "person": [
+   {
+    "s": "Characters are cross-referenced with other story elements through kebab-case identifiers.",
+    "r": "story-skills"
+   },
+   {
+    "s": "It prints Mermaid source built from every character's relationships, with family edges styled distinctly so the family tree stands out from alliances and rivalries.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Important places tied to this character.",
+    "r": "story-skills"
+   },
+   {
+    "s": "The ghost-wound is the past event that made the lie feel true; reference it whenever the lie resurfaces.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Believes they are right. The antagonist acts from their own logic, values, and wound — not from a desire to be evil.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Their arc is the dark mirror of the protagonist's.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Could carry the story. Draft their plan as if they were the protagonist of their own plot: goal, plan, escalations, what the protagonist's interference costs them.",
+    "r": "story-skills"
+   },
+   {
+    "s": "When the true antagonist is a system, culture, or institution, personify it: give the force a face — a specific person who embodies and enforces it.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Guidance for managing multiple significant characters — ensemble stories, large casts, multi-POV novels.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Every significant character must connect to the story's central value question.",
+    "r": "story-skills"
+   },
+   {
+    "s": "When two characters serve one function — same role in the plot, same relationship to the protagonist, same thematic position — merge them into one.",
+    "r": "story-skills"
+   },
+   {
+    "s": "A smaller cast of stronger characters beats a large cast of thin ones.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Before merging, check: do both characters have distinct goals?",
+    "r": "story-skills"
+   },
+   {
+    "s": "If not, they are already the same character wearing two names.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Make each trait visible in a single scene when the character first appears.",
+    "r": "story-skills"
+   },
+   {
+    "s": "An exit. Supporting characters should leave the story when their function is done.",
+    "r": "story-skills"
+   },
+   {
+    "s": "A comic situation is a problem the character makes worse by trying to fix it.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Stay inside the character's vocabulary, attention, and perceptions.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "A character's voice should not lurch in register without reason.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "For any sentence, ask: would the reader be better served by experiencing this through the character's perception, or by being told this directly?",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Character interiority — fears, wants, memory, family ties, self-image — should appear in what the character does, notices, withholds, or remembers.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Often, scenes end too late — with the character processing, or summarizing, or reflecting.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Dialogue is the place where character is most directly performed.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Performs character. Each speaker has a voice.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Implies, doesn't explain. Characters do not speak in exposition.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Sound the same across speakers. Each character's voice should be distinct.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Show it through behavior: the character who was offering twenty pennies comes back sweating to offer the hall, and invents their own reasons for the change.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Characters rarely announce status shifts — they perform them, or perform ignorance of them.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "A character who does not fill a silence is holding ground.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "A character who rushes to fill it is conceding.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Awe is conveyed through restraint: the character's inadequacy before the thing, not the thing described comprehensively.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Weave world into action and character: She lit the offering-lamp the way her mother had, with the third finger, never the first — gods were particular about such things.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "The permission to let a character be briefly ridiculous, proud, warm, or quietly pleased is not a failure of seriousness.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Find the specific voice of this character in this world.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Make the protagonist choose under the lens, not merely observe it.",
+    "r": "great-author-lens"
+   },
+   {
+    "s": "Give the antagonist or system a rational pressure pattern.",
+    "r": "great-author-lens"
+   }
+  ],
+  "story1": [
+   {
+    "s": "Track the spiral: each refusal of the truth costs more than the last, until the lie wins and the ending is worse than the beginning.",
+    "r": "story-skills"
+   },
+   {
+    "s": "The thriller protagonist starts outmatched: fewer resources, less information, worse position than the opposition.",
+    "r": "story-skills"
+   },
+   {
+    "s": "What's normal before the arc begins.",
+    "r": "story-skills"
+   },
+   {
+    "s": "The inciting incident that sets this arc in motion.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Starts when the character enters the milieu, ends when they exit it.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Starts when the question is posed, ends when it is answered.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Starts when the dissatisfaction appears, ends when the inner change resolves.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Starts when the disruption lands, ends when it is resolved.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Where does the story end? If the ending is one scene after the inciting situation resolves, it is short.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Enter late, leave early: scenes — and the story itself — should open as close to the inciting motion as possible and cut before the aftermath settles.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Inciting incident — something disrupts the scene's status quo.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Does the ending engage the opening's value-question? Quote the opening's implicit question and the ending's verdict.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Every sentence is the same length, the same shape, starts with the same kind of word.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "In any prose passage, count how each sentence begins.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "If most begin with the same word — The, He, She, I — the prose is repetitive even if every individual sentence is fine.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "The reader knows they are watching the beginning of something that mattered.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "A book with voice is unmistakable on the first page.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Often, scenes begin too early — with the character waking up, or arriving, or preparing.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "They compress. A diminished god who starts explaining the world's mechanics is a god who has enough energy to explain the world's mechanics.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "History that only goes back to the inciting event. Characters should feel like they live in the middle of history, not at its beginning.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Inspect opening promise, scene desire, pressure escalation, system constraint, character agency, payoff, and carry-forward consequence.",
+    "r": "great-author-lens"
+   },
+   {
+    "s": "Craft impact: Core lens begins to form.",
+    "r": "great-author-lens"
+   }
+  ],
+  "story2": [
+   {
+    "s": "Designate one anchor character: the POV or emotional center the reader returns to.",
+    "r": "story-skills"
+   },
+   {
+    "s": "The best reversals use the character's own comic flaw as the mechanism.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Status reversals. The pompous are brought low, the overlooked come out on top, the expert is out-thought by the amateur.",
+    "r": "story-skills"
+   },
+   {
+    "s": "A reversal that needs new information is a coincidence.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Let some scenes go to plan so the reversals land.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Call-backs. A line, object, or situation from earlier returns in a new context, and the recognition is the laugh.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Midpoint shift — the relationship changes state: a first kiss, a confession, a betrayal, a choice.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Cross-link the Fichtean crisis beats to the ticking-clock deadlines in the timeline.",
+    "r": "story-skills"
+   },
+   {
+    "s": "The turning point of this arc.",
+    "r": "story-skills"
+   },
+   {
+    "s": "A short story dramatizes one change — one character, one relationship, one understanding — not a transformation arc with five turning points.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Stakes should rise: the draft will need a way to make each level worse by the midpoint.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Twist, not story. Everything depends on a reveal.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Line 3 is a twist, not a premise: ask what the story is before the reveal.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Dialogue where characters take turns delivering information to the reader is an interrogation, not a conversation.",
+    "r": "story-skills"
+   },
+   {
+    "s": "If both characters' turns only pass facts, rewrite so at least one participant is trying to get something the other won't freely give.",
+    "r": "story-skills"
+   },
+   {
+    "s": "A card that lowers tension after the midpoint needs a reason.",
+    "r": "story-skills"
+   },
+   {
+    "s": "What is the scene's turning point? Where does something change, and what changes?",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "The moment of status reversal is often the scene's turning point.",
+    "r": "claude-creative-writing"
+   }
+  ],
+  "story3": [
+   {
+    "s": "Comic payoffs follow the same discipline as any setup: plant first, pay off later, and never abandon a plant the reader is waiting on.",
+    "r": "story-skills"
+   },
+   {
+    "s": "The contract is comfort: violence and lasting harm stay off the page or away from the beloved cast, and the ending restores the community.",
+    "r": "story-skills"
+   },
+   {
+    "s": "MG especially requires the ending to affirm agency — the world may be hard, but the protagonist's actions mattered.",
+    "r": "story-skills"
+   },
+   {
+    "s": "A resolved red herring gets its own mini-payoff: the suspect is cleared for a reason that teaches the reader something true about the case.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Romance makes the genre's hardest promise: a Happy Ever After or Happy For Now ending for the central couple.",
+    "r": "story-skills"
+   },
+   {
+    "s": "The ending proves the theme of the relationship: what these two people learned about love that they couldn't learn alone.",
+    "r": "story-skills"
+   },
+   {
+    "s": "The imbalance is the engine — every scene is the protagonist spending ingenuity against superior force.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Plan and manage story arcs, plot points, setups and payoffs, and the narrative timeline.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Unclosed threads are promises. A thread that opens and never closes by its rule is a broken promise, not an open ending.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Five sentences: the setup, the first disaster, the second disaster, the third disaster, and the ending.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Each disaster closes a phase and forces the protagonist into a harder course; the ending resolves the third.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Minimal setup — exposition arrives in small doses between crises, and the ending is brief.",
+    "r": "story-skills"
+   },
+   {
+    "s": "If not, the antagonist is a straw man and the ending proves nothing.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Climax — the decision, and the action taken on it.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Resolution — the new state: what changed, what it costs, what the character now knows.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Triumphs or fails — the ending's verdict.",
+    "r": "story-skills"
+   },
+   {
+    "s": "If the motif's final appearance could be deleted without loss, it was decoration, not structure — either give it an ending resonance or cut the earlier appearances.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Have I left it without intending to?",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "The story promises, tracks, then pays fairly.",
+    "r": "great-author-lens"
+   },
+   {
+    "s": "Endings should pay plot, character, system, and theme together.",
+    "r": "great-author-lens"
+   },
+   {
+    "s": "Use this lens only where it strengthens oath pressure, pack custom, town memory, romance cost, supernatural embodiment, serial payoff, or local dread.",
+    "r": "great-author-lens"
+   },
+   {
+    "s": "Promise Progress Payoff: The story promises, tracks, then pays fairly.",
+    "r": "great-author-lens"
+   },
+   {
+    "s": "Climax Convergence: Endings should pay plot, character, system, and theme together.",
+    "r": "great-author-lens"
+   },
+   {
+    "s": "Make the active promise progress payoff visible in the scene.",
+    "r": "great-author-lens"
+   }
+  ],
+  "world": [
+   {
+    "s": "Farce. Maximum escalation in a confined place and a short span of time: doors, disguises, mistaken identity, and lies that need more lies.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Things: objects, foods, technologies, materials, and institutions that did not exist yet, or not in that place or class.",
+    "r": "story-skills"
+   },
+   {
+    "s": "For the central speculative element, ask: if I replaced this with its mundane equivalent, would the plot still function?",
+    "r": "story-skills"
+   },
+   {
+    "s": "Is earned by setup: the location, the tools, and the opposition's capabilities were all planted earlier.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Scene-by-scene with POV, location, participants, state changes, and which arc plot points advance.",
+    "r": "story-skills"
+   },
+   {
+    "s": "They are the cheapest place to fix structure — reordering cards costs minutes; reordering drafted scenes costs days.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Use it to spot unreachable places and implausible shortcuts.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Current owner, location, condition, and unresolved risks.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Route hours assume normal conditions; note seasonal exceptions in the location body.",
+    "r": "story-skills"
+   },
+   {
+    "s": "What this faction wants and why it exists.",
+    "r": "story-skills"
+   },
+   {
+    "s": "What the location looks, sounds, smells, and feels like.",
+    "r": "story-skills"
+   },
+   {
+    "s": "How the location came to be and key events that happened here.",
+    "r": "story-skills"
+   },
+   {
+    "s": "What makes this place culturally distinct.",
+    "r": "story-skills"
+   },
+   {
+    "s": "What the location is like at the time of the story.",
+    "r": "story-skills"
+   },
+   {
+    "s": "A story map is a graph before it is a picture: which places connect, how long the journey takes, and by what means.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Routes are two-way unless the other location declares its own route back.",
+    "r": "story-skills"
+   },
+   {
+    "s": "A journey through an intermediate place is two routes, which lets the map show the waypoint.",
+    "r": "story-skills"
+   },
+   {
+    "s": "The replacement principle: show the operation of the inner life through external evidence, not by narrating it.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Beats that don't earn their place. Every beat should change something — even a small thing.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "It is also the place where bad writing is most exposed.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "A god with almost nothing left speaks in what the mortal will recognize — images, names, the quality of a place — not in exposition.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "The line editor's job: make every sentence earn its place.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Where do cultures collide, and what grew in that collision?",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Culture is the accumulated response to environment, history, and neighbor-pressure.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "The monoculture continent. A landmass the size of Europe with one culture, one religion, one language.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "System pressure: which culture, institution, resource, body, technology, oath, or belief constrains choice.",
+    "r": "great-author-lens"
+   },
+   {
+    "s": "Track what this lens would make persistent: vows, names, injuries, debts, ranks, rumors, technologies, customs, griefs, institutions, and revealed rules.",
+    "r": "great-author-lens"
+   }
+  ],
+  "magic1": [
+   {
+    "s": "Aim at power, not at people with less of it.",
+    "r": "story-skills"
+   },
+   {
+    "s": "The magic button: a capability introduced exactly when needed.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Invert it. Flip who holds power, who is guilty, what is normal. What if the ghost is the one being haunted?",
+    "r": "story-skills"
+   },
+   {
+    "s": "Systems represent structured aspects of the world: magic, politics, technology, religion, economy, etc.",
+    "r": "story-skills"
+   },
+   {
+    "s": "How does religion interact with political power?",
+    "r": "story-skills"
+   },
+   {
+    "s": "What is the relationship between military and political power?",
+    "r": "story-skills"
+   },
+   {
+    "s": "Moves the scene. A dialogue exchange should change something — establish a position, reveal a conflict, shift power.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Every exchange has a status map: who holds power at the start, who wants it, who's pretending.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Proverbs and folk sayings encode social texture in minimal space. Weak as woman's magic.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "She reads a room through threat vectors and power positions before she reads it for anything else.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Before writing any sentence that asserts a world fact — how magic works, what an institution does, what has happened to the world — verify against the lore wiki.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "A magic system's ability to solve problems is proportional to how well the reader understands it.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Expand existing magic before adding new magic.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Power is always about who controls what: violence, resources, legitimacy, information.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "What is the relationship between divine power and mortal faith — does one sustain the other?",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Magic that only affects plot. Magic should be woven into economics, medicine, warfare, religion, daily life — or its absence should be explained.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Readers engage when rules let them anticipate.",
+    "r": "great-author-lens"
+   }
+  ],
+  "magic2": [
+   {
+    "s": "Magic that stays mysterious can create wonder and danger, but it cannot solve the story's central problem.",
+    "r": "story-skills"
+   },
+   {
+    "s": "What a system cannot do drives plot.",
+    "r": "great-author-lens"
+   },
+   {
+    "s": "Limitations Beat Powers: What a system cannot do drives plot.",
+    "r": "great-author-lens"
+   }
+  ],
+  "magic3": [
+   {
+    "s": "A power with no price generates no plot.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Work out what things cost, how goods move, and what power costs its users, then keep the numbers consistent.",
+    "r": "story-skills"
+   },
+   {
+    "s": "Limitations and costs are more interesting than powers.",
+    "r": "claude-creative-writing"
+   }
+  ],
+  "thing": [
+   {
+    "s": "Each step expands the one before, so a problem found late sends you back to the smallest artifact that contains it.",
+    "r": "story-skills"
+   },
+   {
+    "s": "What the artifact looks like and how readers recognize it.",
+    "r": "story-skills"
+   },
+   {
+    "s": "What weapons, tactics, and strategies are used?",
+    "r": "story-skills"
+   },
+   {
+    "s": "The wiki is a React artifact stored in the project.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "What relics, rituals, or bloodlines persist?",
+    "r": "claude-creative-writing"
+   }
+  ],
+  "magic4": [
+   {
+    "s": "Magic should feel real in the scene — with texture, cost, and consequence.",
+    "r": "claude-creative-writing"
+   },
+   {
+    "s": "Consequences — what does this change about daily life, power structures, belief systems?",
+    "r": "claude-creative-writing"
+   }
+  ]
+ }
+}

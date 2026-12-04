@@ -15,6 +15,12 @@ import kotlin.random.Random
  */
 class IdeaEngine(private val random: Random = Random.Default) {
 
+    /**
+     * Craft tips learned from the three storytelling repos while the app was made
+     * (see tools/learn_builtin.py). Used until the user adds a repo of their own.
+     */
+    var builtInTips: List<Snippet> = emptyList()
+
     data class Idea(val text: String, val rule: String, val ruleFrom: String?)
 
     fun question(kind: Kind, step: Int): String = when (kind) {
@@ -73,6 +79,10 @@ class IdeaEngine(private val random: Random = Random.Default) {
             val fromFirst = matches.filter { it.repo == firstRepo }
             val s = fromFirst[turn % fromFirst.size]
             return Idea(text, s.text, s.repo)
+        }
+        for (topic in wanted) {
+            val matches = builtInTips.filter { it.topic == topic }
+            if (matches.isNotEmpty()) return Idea(text, matches[random.nextInt(matches.size)].text, null)
         }
         return Idea(text, tips.getValue(kind)[(step - 1).coerceAtMost(tips.getValue(kind).size - 1)], null)
     }

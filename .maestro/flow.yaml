@@ -94,9 +94,14 @@ appId: com.itsjustajack.creativehelper
       id: "repo_add"
 - tapOn:
     id: "repo_add"
-- extendedWaitUntil:
-    visible: "Added"
-    timeout: 240000
+- scrollUntilVisible:
+    element:
+      id: "repo_status"
+- assertVisible: "Cloning...|Added"
+- scrollUntilVisible:
+    element:
+      text: "Added"
+    timeout: 300000
 - scrollUntilVisible:
     element:
       id: "repo_row"

@@ -54,6 +54,13 @@ object Learner {
         return ext in TEXT_EXTENSIONS && sizeBytes in 1..MAX_FILE_BYTES
     }
 
+    /** AI-sounding phrases from stop-slop and anti-slop. A line that uses one is never shown. */
+    @Volatile var slopPhrases: List<Regex> = emptyList()
+
+    fun setSlop(phrases: List<String>) {
+        slopPhrases = phrases.map { Regex("\\b" + Regex.escape(it.lowercase()) + "\\b") }
+    }
+
     fun isStoryFile(name: String): Boolean = skipFilePrefixes.none { name.lowercase().startsWith(it) }
 
     /** Joins hard-wrapped Markdown lines back into whole paragraphs and list items. */
@@ -87,6 +94,7 @@ object Learner {
         if (s.any { it in "/\\=()[]" }) return null
         val lower = s.lowercase()
         if (skipWords.any { lower.contains(it) }) return null
+        if (slopPhrases.any { it.containsMatchIn(lower) }) return null
         return s
     }
 
