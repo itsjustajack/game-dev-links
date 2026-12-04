@@ -1,0 +1,123 @@
+# End-to-end check of Creative Helper on a real emulator.
+appId: com.itsjustajack.creativehelper
+---
+- launchApp:
+    clearState: true
+
+# 1. The one Canon question
+- assertVisible: "What is your story about, in one short sentence?"
+- tapOn:
+    id: "canon_input"
+- inputText: "A girl steals a star to save her flooded town"
+- hideKeyboard
+- tapOn:
+    id: "canon_save"
+
+# 2. World: one question, then one name, then one idea
+- tapOn:
+    id: "btn_world"
+- assertVisible: "What is this place like?"
+- tapOn:
+    id: "answer_input"
+- inputText: "foggy and cold"
+- hideKeyboard
+- tapOn:
+    id: "show_idea"
+- assertVisible:
+    id: "name_text"
+- assertNotVisible:
+    id: "name_text"
+    index: 1
+- copyTextFrom:
+    id: "name_text"
+- tapOn:
+    id: "keep_it"
+- assertVisible:
+    id: "idea_text"
+- assertNotVisible:
+    id: "idea_text"
+    index: 1
+- assertVisible: "Keep it"
+- assertVisible: "Next one"
+- tapOn:
+    id: "keep_it"
+- tapOn:
+    id: "open_book"
+- tapOn:
+    id: "tab_kept"
+- assertVisible: "Place: ${maestro.copiedText}.*"
+- tapOn:
+    id: "go_home"
+
+# 3. Fast line goes straight to Maybe
+- tapOn:
+    id: "quick_input"
+- inputText: "A bridge made of old songs"
+- tapOn:
+    id: "quick_save"
+- assertVisible: "Saved to Maybe."
+- tapOn:
+    id: "my_book"
+- tapOn:
+    id: "tab_maybe"
+- assertVisible: "A bridge made of old songs"
+- tapOn:
+    id: "go_home"
+
+# 4. Person: exactly ONE name, with how to say it
+- tapOn:
+    id: "btn_person"
+- tapOn:
+    id: "show_idea"
+- assertVisible:
+    id: "name_text"
+- assertVisible: "Say it: .*"
+- assertNotVisible:
+    id: "name_text"
+    index: 1
+- assertNotVisible:
+    id: "say_it"
+    index: 1
+- tapOn:
+    id: "go_home"
+
+# 5. Add a repo as knowledge
+- scrollUntilVisible:
+    element:
+      id: "repo_input"
+- tapOn:
+    id: "repo_input"
+- inputText: "https://github.com/danjdewhurst/story-skills"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "repo_add"
+- tapOn:
+    id: "repo_add"
+- extendedWaitUntil:
+    visible: "Added"
+    timeout: 240000
+- scrollUntilVisible:
+    element:
+      id: "repo_row"
+- assertVisible: "story-skills"
+- assertVisible: "\\d+ text files"
+- takeScreenshot: repo-added
+
+# 6. Magic asks step 1 only, and uses the repo's rules
+- scrollUntilVisible:
+    element:
+      id: "btn_magic"
+    direction: UP
+- tapOn:
+    id: "btn_magic"
+- assertVisible: "Step 1 of 4: What it can do"
+- assertNotVisible: "Step 2 of 4.*"
+- assertVisible: "What should this magic do?"
+- tapOn:
+    id: "show_idea"
+- assertVisible:
+    id: "idea_text"
+- assertVisible: "From story-skills: .*"
+- assertVisible: "Step 1 of 4: What it can do"
+- takeScreenshot: magic-step-1
