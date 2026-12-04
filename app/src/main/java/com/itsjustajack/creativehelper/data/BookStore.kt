@@ -19,6 +19,7 @@ class BookStore(private val dir: File) {
         return try {
             fromJson(JSONObject(f.readText()))
         } catch (e: Exception) {
+            android.util.Log.w("CreativeHelper", "My Book could not be read; kept a copy and started fresh", e)
             // Keep the broken copy so nothing is lost, and start fresh.
             f.copyTo(File(dir, "book-broken-${System.currentTimeMillis()}.json"), overwrite = true)
             Book()

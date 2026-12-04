@@ -95,7 +95,6 @@ class IdeaEngine(private val random: Random = Random.Default) {
             .any { l.contains(it) }
     }
 
-    // ---------- World ----------
 
     private val settings = listOf(
         "a river town built on stilts", "a mining camp cut into a cliff", "a walled city that shuts its gates at dusk",
@@ -134,7 +133,6 @@ class IdeaEngine(private val random: Random = Random.Default) {
     private fun world(name: String, future: Boolean): String =
         "$name is ${pick(if (future) futureSettings else settings)}. ${pick(features)}. The trouble: ${pick(troubles)}."
 
-    // ---------- Person ----------
 
     private val wants = listOf(
         "to win back the family farm", "to be picked for the guard", "to find the brother who left",
@@ -154,7 +152,6 @@ class IdeaEngine(private val random: Random = Random.Default) {
     private fun person(name: String): String =
         "$name wants ${pick(wants)}. The lie they believe: \"${pick(lies)}.\" Their secret: ${pick(secrets)}."
 
-    // ---------- Thing ----------
 
     private class ThingKind(val word: String, val looks: List<String>)
 
@@ -189,7 +186,6 @@ class IdeaEngine(private val random: Random = Random.Default) {
             "Only $who can use it, because ${pick(whyOnlyThem)}. Each use costs ${pick(costs)}."
     }
 
-    // ---------- Magic, one step at a time ----------
 
     private val magic = listOf(
         listOf(
@@ -214,7 +210,6 @@ class IdeaEngine(private val random: Random = Random.Default) {
         ),
     )
 
-    // ---------- Story, three beats ----------
 
     private fun story(step: Int, hero: String?): String {
         val h = hero ?: "your main person"
@@ -240,7 +235,6 @@ class IdeaEngine(private val random: Random = Random.Default) {
         "goes home, but home has changed", "lets someone else finish what they started",
     )
 
-    // ---------- Built-in craft tips (used until the user adds a repo) ----------
 
     private val tips = mapOf(
         Kind.WORLD to listOf("Give each place a cause, a result, and a trouble."),

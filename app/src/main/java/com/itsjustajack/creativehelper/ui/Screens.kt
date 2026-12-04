@@ -89,7 +89,6 @@ fun App(vm: MainViewModel) {
     }
 }
 
-// ---------- First run: the one Canon question ----------
 
 @Composable
 private fun CanonScreen(onSave: (String) -> Boolean) {
@@ -118,7 +117,6 @@ private fun CanonScreen(onSave: (String) -> Boolean) {
     }
 }
 
-// ---------- Home ----------
 
 @Composable
 private fun HomeScreen(vm: MainViewModel, s: UiState) {
@@ -224,7 +222,6 @@ private fun RepoRow(repo: AddedRepo, onRemove: () -> Unit) {
     }
 }
 
-// ---------- One make, one step at a time ----------
 
 @Composable
 private fun MakeScreen(vm: MainViewModel, m: MakeState, canon: String) {
@@ -322,7 +319,6 @@ private fun DoneStep(message: String, vm: MainViewModel) {
     OutlinedButton(onClick = { vm.goHome() }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("done_home")) { Text("Go home") }
 }
 
-// ---------- My Book ----------
 
 @Composable
 private fun BookScreen(vm: MainViewModel, s: UiState) {

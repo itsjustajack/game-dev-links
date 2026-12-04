@@ -62,7 +62,7 @@ jobs:
           script: |
             adb install -r app-debug.apk
             adb logcat -c
-            maestro test .maestro/flow.yaml --format junit --output maestro-report.xml --debug-output maestro-debug || (adb logcat -d | grep -iE -A12 "CreativeHelper|AndroidRuntime" | head -150; exit 1)
+            maestro test .maestro/flow.yaml --format junit --output maestro-report.xml --debug-output maestro-debug || FAILED=1; adb logcat -d | grep -iE -A12 "CreativeHelper|AndroidRuntime" | head -200; test -z "$FAILED"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

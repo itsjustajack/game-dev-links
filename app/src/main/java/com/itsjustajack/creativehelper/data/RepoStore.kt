@@ -28,7 +28,8 @@ class RepoStore(private val dir: File) {
                 val o = a.getJSONObject(it)
                 AddedRepo(o.getString("slug"), o.getString("url"), o.getInt("textFiles"), o.getLong("addedAt"))
             }
-        }.getOrDefault(emptyList()).sortedBy { it.addedAt }
+        }.onFailure { android.util.Log.w("CreativeHelper", "Repo list could not be read", it) }
+            .getOrDefault(emptyList()).sortedBy { it.addedAt }
     }
 
     private fun writeList(repos: List<AddedRepo>) {
@@ -51,7 +52,8 @@ class RepoStore(private val dir: File) {
                 val o = a.getJSONObject(it)
                 Snippet(o.getString("t"), o.getString("s"), repo.slug.substringAfter('/'))
             }
-        }.getOrDefault(emptyList())
+        }.onFailure { android.util.Log.w("CreativeHelper", "Learned lines for ${repo.slug} could not be read", it) }
+            .getOrDefault(emptyList())
     }
 
     /** Clones a public repo. Blocking: call from a background thread. */
@@ -63,14 +65,19 @@ class RepoStore(private val dir: File) {
         val target = folderFor(slug)
         target.deleteRecursively()
         target.parentFile?.mkdirs()
+        JGitSetup.install()
+        android.util.Log.i("CreativeHelper", "Clone started: $url")
         try {
             Git.cloneRepository()
+                .setTimeout(60)
+                .setProgressMonitor(JGitSetup.LogProgress())
                 .setURI(url)
                 .setDirectory(target)
                 .setCloneAllBranches(false)
                 .setCloneSubmodules(false)
                 .call()
                 .close()
+            android.util.Log.i("CreativeHelper", "Clone finished: $url")
         } catch (e: Throwable) {
             android.util.Log.w("CreativeHelper", "Clone failed for $url", e)
             target.deleteRecursively()

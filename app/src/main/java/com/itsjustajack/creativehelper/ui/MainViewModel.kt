@@ -109,7 +109,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(saver) { bookStore.save(snapshot) }
     }
 
-    // ---------- Canon ----------
 
     fun setCanon(text: String): Boolean {
         val t = text.trim()
@@ -118,7 +117,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    // ---------- Fast line ----------
 
     fun quickAdd(text: String): Boolean {
         val t = text.trim()
@@ -130,7 +128,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearQuickSaved() = _state.update { it.copy(quickSaved = false) }
 
-    // ---------- Moving around ----------
 
     fun goHome() = _state.update { it.copy(screen = Screen.HOME, make = null) }
 
@@ -139,7 +136,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun showShelf(shelf: Shelf) = _state.update { it.copy(shelf = shelf) }
 
-    // ---------- Making ----------
 
     fun startMake(kind: Kind) {
         val book = _state.value.book
@@ -253,7 +249,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun done(m: MakeState, message: String) =
         setMake(m.copy(stage = Stage.DONE, note = message))
 
-    // ---------- My Book ----------
 
     fun moveToKept(id: Long) = changeBook { b ->
         b.copy(entries = b.entries.map { if (it.id == id) it.copy(shelf = Shelf.KEPT) else it })
@@ -261,7 +256,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun removeEntry(id: Long) = changeBook { b -> b.copy(entries = b.entries.filterNot { it.id == id }) }
 
-    // ---------- Repos ----------
 
     fun addRepo(link: String) {
         if (_state.value.repoStatus == RepoStatus.Cloning) return
