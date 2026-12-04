@@ -65,7 +65,6 @@ class RepoStore(private val dir: File) {
         val target = folderFor(slug)
         target.deleteRecursively()
         target.parentFile?.mkdirs()
-        JGitSetup.install()
         android.util.Log.i("CreativeHelper", "Clone started: $url")
         try {
             Git.cloneRepository()
