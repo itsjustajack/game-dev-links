@@ -4,6 +4,8 @@ package com.itsjustajack.creativehelper.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -237,6 +240,14 @@ private fun MakeScreen(vm: MainViewModel, m: MakeState, canon: String) {
                 },
             )
         },
+        // Keep it and Next one stay pinned at the bottom, always in reach.
+        bottomBar = {
+            if (m.stage == Stage.NAME || m.stage == Stage.IDEA) {
+                Surface(tonalElevation = 3.dp) {
+                    Box(Modifier.navigationBarsPadding().padding(horizontal = 24.dp, vertical = 14.dp)) { KeepOrNext(vm) }
+                }
+            }
+        },
     ) { pad ->
         Column(
             Modifier.padding(pad).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -279,7 +290,6 @@ private fun NameStep(m: MakeState, vm: MainViewModel) {
         Text(n.name, fontSize = 40.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("name_text"))
         Text("Say it: ${n.sayIt}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.testTag("say_it"))
     }
-    KeepOrNext(vm)
 }
 
 @Composable
@@ -295,7 +305,6 @@ private fun IdeaStep(m: MakeState, vm: MainViewModel, canon: String) {
     val ruleLabel = idea.ruleFrom?.let { "From $it: " } ?: "Craft tip: "
     Text(ruleLabel + idea.rule, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("idea_rule"))
     Text("Fits your Canon: $canon", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    KeepOrNext(vm)
 }
 
 @Composable
