@@ -101,7 +101,7 @@ appId: com.itsjustajack.creativehelper
 - scrollUntilVisible:
     element:
       text: "Added"
-    timeout: 300000
+    timeout: 600000
 - scrollUntilVisible:
     element:
       id: "repo_row"

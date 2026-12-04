@@ -24,6 +24,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
     }
     kotlinOptions {
         jvmTarget = "17"
@@ -54,9 +55,11 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-    // JGit 5.13 runs on Android (6.x needs newer Java APIs). Used only to clone public repos.
-    implementation("org.eclipse.jgit:org.eclipse.jgit:5.13.3.202401111512-r")
+    // JGit clones public repos on the phone. 6.x is used for shallow clones (only the latest files).
+    implementation("org.eclipse.jgit:org.eclipse.jgit:6.10.0.202406032230-r")
     implementation("org.slf4j:slf4j-nop:1.7.36")
+
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.3")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

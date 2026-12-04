@@ -69,6 +69,7 @@ class RepoStore(private val dir: File) {
         try {
             Git.cloneRepository()
                 .setTimeout(60)
+                .setDepth(1)
                 .setProgressMonitor(JGitSetup.LogProgress())
                 .setURI(url)
                 .setDirectory(target)

@@ -25,5 +25,6 @@ object JGitSetup {
         }
         override fun endTask() = Unit
         override fun isCancelled() = false
+        override fun showDuration(enabled: Boolean) = Unit
     }
 }
