@@ -261,6 +261,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             result.onSuccess { repos -> _state.update { it.copy(repos = repos, repoStatus = RepoStatus.Added) } }
                 .onFailure { e ->
+                    android.util.Log.w("CreativeHelper", "Add repo failed", e)
                     val msg = if (e is RepoStore.BadLink) BAD_LINK
                     else "Something went wrong while saving it. Tap Add to try again."
                     _state.update { it.copy(repoStatus = RepoStatus.Problem(msg)) }

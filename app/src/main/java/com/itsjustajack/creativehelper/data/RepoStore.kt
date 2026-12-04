@@ -72,6 +72,7 @@ class RepoStore(private val dir: File) {
                 .call()
                 .close()
         } catch (e: Throwable) {
+            android.util.Log.w("CreativeHelper", "Clone failed for $url", e)
             target.deleteRecursively()
             throw BadLink()
         }
