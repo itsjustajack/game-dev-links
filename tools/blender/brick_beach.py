@@ -680,17 +680,35 @@ SEA_LEVELS = [(0.02, 0.16, 0.6, 1), (0.03, 0.24, 0.72, 1), (0.06, 0.32, 0.8, 1),
 HAZE = (0.6, 0.7, 0.88, 1)
 
 
+def round_studs(b, x, y, z, r, mat):
+    """Studs on top of a round plate of radius r centered at (x, y)."""
+    n = int(r)
+    for i in range(-n, n + 1):
+        for j in range(-n, n + 1):
+            if (i * i + j * j) ** 0.5 <= r - 0.6:
+                b.vcyl(x + i, y + j, z, STUD_R, STUD_H, mat, 10)
+
+
 def round_cloud(b, cx, cy, cz, s, white, under):
-    """Puffy cloud built from round bricks: blue-gray round plate under, white round brick, white dome."""
-    for i in range(int(4 + s * 2)):
+    """Puffy cloud made of round bricks: tubes underneath, round plate, round brick,
+    stepped round plates on top with studs, like a real brick-built cloud."""
+    for i in range(int(4 + s * 1.5)):
         ang = random.uniform(0, math.tau)
         rr = random.uniform(0, 1) ** 0.7
         px, py = cx + math.cos(ang) * rr * s * 2.4, cy + math.sin(ang) * rr * s * 0.9
-        r = s * random.uniform(0.55, 0.9) * (1.2 - rr * 0.5)
+        r = max(1.2, round(s * random.uniform(0.55, 0.9) * (1.2 - rr * 0.5)))
         tall = BRICK * (1 + (rr < 0.4) + (rr < 0.2))
-        b.vcyl(px, py, cz, r * 1.05, PLATE, under)
-        b.vcyl(px, py, cz + PLATE, r, tall, white)
-        b.dome(px, py, cz + PLATE + tall, r * 0.92, r * 0.55, white)
+        for k in range(int(r)):                                   # tubes under the plate
+            a = k / max(1, int(r)) * math.tau
+            b.vcyl(px + math.cos(a) * (r - 0.8), py + math.sin(a) * (r - 0.8), cz - 0.3, 0.32, 0.3, under, 10)
+        b.vcyl(px, py, cz, r, PLATE, under)                       # bottom round plate
+        b.vcyl(px, py, cz + PLATE, r, tall, white)                # round brick
+        z = cz + PLATE + tall
+        for f in (0.75, 0.45):                                    # stepped round plates
+            rr2 = max(1.0, round(r * f))
+            b.vcyl(px, py, z, rr2, PLATE, white)
+            z += PLATE
+        round_studs(b, px, py, z, max(1.0, round(r * 0.45)), white)
 
 
 def _sky_gradient(world, horizon, zenith, strength=1.0):
@@ -816,6 +834,9 @@ def build_cinematic_sea(seed=5, wave_time=0.0, size=1.0):
     sun.box(1, 1, 0, 4, 4, BRICK, glow)
     for x, y, w, d in [(2, 0, 2, 1), (2, 5, 2, 1), (0, 2, 1, 2), (5, 2, 1, 2)]:
         sun.box(x, y, 0, w, d, BRICK, rim)
+    sun.box(2, 2, BRICK, 2, 2, PLATE, glow)                      # raised center with studs
+    for x, y, w, d in [(1, -1, 4, 1), (1, 6, 4, 1), (-1, 1, 1, 4), (6, 1, 1, 4)]:
+        sun.box(x, y, -PLATE, w, d, PLATE, rim)                   # stepped outer ring
     sun_ob = sun.finish("Brick Sun", coll, loc=sun_pos, rot=(math.pi / 2, 0, 0))
     sun_ob.scale = (4.5, 4.5, 4.5)
 
