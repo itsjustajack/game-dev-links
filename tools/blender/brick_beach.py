@@ -519,65 +519,102 @@ def build_taxi_asset(export_path=None):
 
 
 def build_street(seed=1):
-    """Brick city street with a yellow taxi, like a brick stop-motion set."""
+    """Brick city street with a yellow taxi, modeled on Bailey's reference photo."""
     random.seed(seed)
     coll = collection("Brick Street", clear=True)
     M = {k: get_mat(v) for k, v in COL.items()}
-    road, lgray, grass = get_mat((0.35, 0.35, 0.37, 1)), get_mat((0.6, 0.6, 0.62, 1)), get_mat((0.05, 0.5, 0.08, 1))
-    base_blue = get_mat((0.02, 0.12, 0.55, 1))
+    road, lgray, dgray = get_mat((0.55, 0.55, 0.57, 1)), get_mat((0.62, 0.62, 0.64, 1)), get_mat((0.3, 0.3, 0.32, 1))
+    grass, lime = get_mat((0.05, 0.45, 0.06, 1)), get_mat((0.45, 0.75, 0.05, 1))
+    leaf_dk, trunk_c = get_mat((0.02, 0.2, 0.04, 1)), get_mat((0.22, 0.04, 0.03, 1))
+    bench_c, base_blue = get_mat((0.4, 0.1, 0.04, 1)), get_mat((0.02, 0.12, 0.55, 1))
+    roof_c = get_mat((0.02, 0.05, 0.25, 1))
     b = Builder()
-    b.box(-30, -10, 0, 60, 16, PLATE, road, False)                     # road
-    for dx in range(-30, 30, 8):
-        b.box(dx, -2.2, PLATE, 4, 0.4, 0.05, M["white"], False)        # lane dashes
-        b.box(dx, 4.8, PLATE, 4, 0.4, 0.05, M["white"], False)
-    b.box(-30, 6, 0, 60, 3, PLATE * 2, lgray)                         # sidewalk
-    b.box(-4, 9, 0, 24, 5, PLATE * 2, grass)                          # grass strip
-    b.box(-30, 9, 0, 26, 5, PLATE * 2, lgray)
-    for fx in range(-30, -17):                                        # fence
-        b.box(fx, 9.2, PLATE * 2, 1, 0.3, BRICK * 1.2, M["black"], False)
-    b.box(-30, 9.2, PLATE * 2 + BRICK, 13, 0.3, 0.2, M["black"], False)
-    tx = -14                                                          # tree
-    b.box(tx, 10, PLATE * 2, 2, 2, BRICK * 5, M["brown"], False)
-    for i, s in enumerate((9, 7, 5)):
-        o = (s - 2) // 2
-        b.box(tx - o, 10 - o, PLATE * 2 + BRICK * (5 + i), s, s, PLATE * 2, M["green"] if i % 2 == 0 else M["leaf"])
-    bench = get_mat((0.45, 0.15, 0.06, 1))                            # bench
-    b.box(-11, 9.5, PLATE * 2, 1, 2, BRICK, lgray, False)
-    b.box(-6, 9.5, PLATE * 2, 1, 2, BRICK, lgray, False)
-    b.box(-11, 9.5, PLATE * 2 + BRICK, 6, 2, BRICK * 0.6, bench)
-    b.box(-11, 11.2, PLATE * 2 + BRICK, 6, 0.6, BRICK * 1.6, bench)
-    for _ in range(14):                                               # grass tuft
-        b.box(-3 + random.random(), 10.5 + random.random(), PLATE * 2, 0.25, 0.25, random.uniform(1.5, 3), M["leaf"], False)
-    red = M["red"]                                                    # building corner
-    b.box(20, 6, 0, 10, 8, BRICK * 10, red, False)
-    b.box(20, 5.8, 0, 10, 0.3, BRICK * 2, lgray, False)
-    for i in range(5):
-        b.box(19 - i * 0.6, 6, BRICK * 10 + i * PLATE, 11 + i * 0.6, 8, PLATE, M["blue"], False)
-    build_taxi(b, -6, -7, PLATE, M)
-    b.finish("Street", coll)
-    taxi_text(coll, -6, -7, PLATE)
+    G = PLATE * 2  # top of sidewalk / grass level
 
-    wall = Builder()                                                  # blue baseplate backdrop
-    wall.box(-30, 0, 0, 60, 26, PLATE, base_blue)
+    # road with two dashed white lines
+    b.box(-32, -40, 0, 64, 46, PLATE, road, False)
+    for dx in range(-32, 32, 7):
+        b.box(dx, 4.2, PLATE, 4, 0.35, 0.03, M["white"], False)
+        b.box(dx, -9.5, PLATE, 4, 0.35, 0.03, M["white"], False)
+    # sidewalk: dark curb + light gray studded strip
+    b.box(-32, 6, 0, 64, 0.6, G, dgray, False)
+    b.box(-32, 6.6, 0, 64, 2.4, G, lgray)
+    # back ground: gray on the left, studded green grass to the right
+    b.box(-32, 9, 0, 30, 5, G, lgray)
+    b.box(-2, 9, 0, 22, 5, G, grass)
+
+    # black lattice fence (diagonal cross-hatch)
+    fx0, fx1, fy, fh = -32, -19, 9.4, 1.8
+    b.box(fx0, fy, G, fx1 - fx0, 0.2, 0.15, M["black"], False)
+    b.box(fx0, fy, G + fh, fx1 - fx0, 0.2, 0.15, M["black"], False)
+    step = 0.6
+    for k in range(int((fx1 - fx0) / step) + 4):
+        for t in range(12):
+            u = t * fh / 12
+            for sx in (fx0 + k * step + u, fx0 + k * step - u):
+                if fx0 <= sx <= fx1 - 0.15:
+                    b.box(sx, fy, G + u, 0.16, 0.2, 0.16, M["black"], False)
+
+    # tree: dark red trunk that splits, wide mushroom canopy with lime dots
+    tx = -16
+    b.box(tx, 10.5, G, 2, 2, BRICK * 4, trunk_c, False)
+    b.box(tx - 1, 10.5, G + BRICK * 4, 4, 2, BRICK, trunk_c, False)
+    b.box(tx - 2, 10.5, G + BRICK * 5, 2, 2, BRICK, trunk_c, False)
+    b.box(tx + 2, 10.5, G + BRICK * 5, 2, 2, BRICK, trunk_c, False)
+    cz = G + BRICK * 6
+    b.box(tx - 6, 9.5, cz, 14, 4, BRICK, leaf_dk)
+    b.box(tx - 4, 9.5, cz + BRICK, 10, 4, PLATE, M["green"])
+    b.box(tx - 2, 10, cz + BRICK + PLATE, 6, 3, PLATE, leaf_dk)
+    cz += BRICK - PLATE
+    for _ in range(14):
+        lx, ly = random.randint(-6, 7), random.choice((9.5, 10.5, 11.5, 12.5))
+        lz = cz + PLATE * (1 if abs(lx) > 4 else 2 if abs(lx) > 2 else 3)
+        b.box(tx + lx, ly, lz, 1, 1, PLATE * 0.6, lime, True, 12)
+
+    # bench: brown studded seat on light gray legs
+    b.box(-12, 9.8, G, 1, 2, BRICK * 0.9, lgray, False)
+    b.box(-5, 9.8, G, 1, 2, BRICK * 0.9, lgray, False)
+    b.box(-12, 9.8, G + BRICK * 0.9, 8, 2, BRICK * 0.8, bench_c)
+
+    # tall spiky grass plant
+    for i in range(26):
+        a = i / 26 * math.tau
+        r = random.uniform(0, 0.7)
+        b.box(-2.6 + r * math.cos(a), 10.8 + r * math.sin(a), G, 0.14, 0.14,
+              random.uniform(1.6, 3.2), random.choice((grass, M["leaf"])), False)
+
+    # red building on the right with gray base and dark blue stepped roof
+    b.box(21, 7, 0, 11, 7, BRICK * 9, M["red"], False)
+    b.box(21, 6.8, 0, 11, 0.4, BRICK * 1.5, lgray, False)
+    b.box(21, 6.8, BRICK * 9, 11, 0.4, 0.3, M["white"], False)
+    for i in range(8):
+        b.box(19.5 + i * 0.9, 6.5, BRICK * 9 + 0.3 + i * PLATE, 12.5 - i * 0.9, 7.5, PLATE, roof_c, False)
+
+    build_taxi(b, -4, -7.5, PLATE, M)
+    b.finish("Street", coll)
+    taxi_text(coll, -4, -7.5, PLATE)
+
+    wall = Builder()  # blue baseplate backdrop
+    wall.box(-32, 0, 0, 64, 28, PLATE, base_blue)
     wall.finish("Backdrop", coll, loc=(0, 14.4, 0), rot=(math.pi / 2, 0, 0))
 
     cam = bpy.data.objects.new("StreetCam", bpy.data.cameras.new("StreetCam"))
-    cam.data.lens = 35
-    cam.location = (0, -34, 6)
-    cam.rotation_euler = (Vector((0, 6, 4)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam.data.lens = 32
+    cam.location = (2, -30, 3.2)
+    cam.rotation_euler = (Vector((2, 8, 4.5)) - cam.location).to_track_quat("-Z", "Y").to_euler()
     coll.objects.link(cam)
     bpy.context.scene.camera = cam
     light = bpy.data.objects.new("StreetLight", bpy.data.lights.new("StreetLight", "SUN"))
-    light.data.energy = 3
-    light.rotation_euler = (math.radians(35), 0, math.radians(20))
+    light.data.energy, light.data.angle = 2.5, math.radians(15)
+    light.rotation_euler = (math.radians(30), 0, math.radians(15))
     coll.objects.link(light)
     world = bpy.context.scene.world or bpy.data.worlds.new("World")
     bpy.context.scene.world = world
     world.use_nodes = True
     bg = world.node_tree.nodes.get("Background")
     if bg:
-        bg.inputs[0].default_value = (0.8, 0.8, 0.8, 1)
-        bg.inputs[1].default_value = 0.6
+        bg.inputs[0].default_value = (1, 1, 1, 1)
+        bg.inputs[1].default_value = 0.7
 
 
 # ---------------------------------------------------------------- UI
