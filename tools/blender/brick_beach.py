@@ -683,6 +683,112 @@ def build_street(seed=1):
     return coll
 
 
+# ---------------------------------------------------------------- research ship
+def tiny_fig(b, x, y, z, shirt, hat=None):
+    """Small crew figure (about 2 plates wide)."""
+    b.box(x, y, z, 0.6, 0.4, 0.8, get_mat((0.02, 0.05, 0.2, 1)), False)
+    b.box(x, y, z + 0.8, 0.6, 0.4, 0.7, shirt, False)
+    b.vcyl(x + 0.3, y + 0.2, z + 1.5, 0.22, 0.4, get_mat(SKINS[0]), 12)
+    if hat:
+        b.vcyl(x + 0.3, y + 0.2, z + 1.9, 0.26, 0.15, hat, 12)
+
+
+def build_research_ship(b, x, y, z, M):
+    """Brick research vessel like Bailey's photo: navy hull, yellow stripe, white two-level
+    cabin with red band and dark windows, yellow crane, gray cage, deck tanks, helipad + helicopter.
+    Bow points to +x. About 40 long, 10 wide; waterline at z."""
+    hull, yel, white = get_mat((0.01, 0.02, 0.07, 1)), get_mat((1.0, 0.62, 0.0, 1)), M["white"]
+    deck, gray, red = get_mat((0.55, 0.55, 0.57, 1)), get_mat((0.3, 0.3, 0.32, 1)), get_mat((0.45, 0.02, 0.03, 1))
+    glass, orange = glass_mat(), get_mat((1.0, 0.25, 0.0, 1))
+    zb = z - 1.6
+    b.box(x, y, zb, 32, 10, 5.6, hull, False)                              # main hull
+    for k in range(6):                                                     # pointed bow
+        w = 10 - 1.6 * k
+        b.box(x + 32 + k * 1.4, y + (10 - w) / 2, zb + k * 0.45, 1.4, w, 5.6 - k * 0.45, hull, False)
+    for side in (y - 0.06, y + 9.96):
+        b.box(x, side, z + 3.3, 32, 0.1, 0.35, yel, False)                 # yellow stripe
+    b.box(x, y + 0.3, z + 4.0, 34, 9.4, PLATE, deck)                       # studded deck
+    # cabin (stern)
+    b.box(x + 1, y + 1, z + 4.4, 10, 8, BRICK * 2, white, False)
+    b.box(x + 1, y + 1, z + 6.8, 10, 8, PLATE, red, False)
+    b.box(x + 2, y + 1.5, z + 7.2, 8, 7, BRICK * 2, white, False)
+    b.box(x + 1.95, y + 1.45, z + 8.0, 8.1, 7.1, BRICK, glass, False)     # window band
+    b.box(x + 1.5, y + 1, z + 9.6, 9, 8, PLATE, white)
+    b.box(x + 3, y + 4, z + 10.0 + STUD_H, 1, 2, BRICK, red, False)
+    b.box(x + 5, y + 4.8, z + 10.0, 0.3, 0.3, 3, gray, False)             # radar mast
+    b.box(x + 4.2, y + 4.8, z + 12.6, 2, 0.3, 0.2, gray, False)
+    for side in (y + 0.4, y + 8.9):
+        b.box(x + 3, side, z + 5.2, 4, 0.7, 0.8, orange, False)          # lifeboats
+    # crane
+    b.box(x + 12, y + 3, z + 4.4, 4, 4, BRICK * 2, white, False)
+    for k in range(9):
+        b.box(x + 13.5 + k * 0.9, y + 4.5, z + 6.8 + k * 0.85, 1.2, 1, 1.0, yel, False)
+    b.box(x + 21.8, y + 4.9, z + 6.0, 0.08, 0.08, 8.4, M["black"], False)  # hook line
+    # gray cage / ladder frame
+    for cx in (x + 22, x + 25):
+        for cy in (y + 3, y + 7):
+            b.box(cx, cy, z + 4.4, 0.3, 0.3, 5, gray, False)
+    for k in range(5):
+        b.box(x + 22, y + 3, z + 4.9 + k * 1.1, 3.3, 0.3, 0.15, gray, False)
+        b.box(x + 22, y + 7, z + 4.9 + k * 1.1, 3.3, 0.3, 0.15, gray, False)
+    # white deck tanks
+    b.box(x + 13, y + 0.6, z + 4.4, 17, 1.5, 1.2, white, False)
+    b.box(x + 13, y + 7.9, z + 4.4, 17, 1.5, 1.2, white, False)
+    # helipad + helicopter (bow)
+    b.vcyl(x + 33.5, y + 5, z + 4.4, 3.6, 0.3, gray, 24)
+    b.vcyl(x + 33.5, y + 5, z + 4.7, 3.0, 0.03, yel, 24)
+    b.vcyl(x + 33.5, y + 5, z + 4.71, 2.7, 0.03, gray, 24)
+    b.box(x + 32, y + 4, z + 4.9, 3, 2, 1.5, get_mat((0.8, 0.05, 0.05, 1)), False)
+    b.dome(x + 32, y + 5, z + 5.6, 1.1, 0.9, glass)
+    b.box(x + 35, y + 4.8, z + 5.7, 2.6, 0.4, 0.4, get_mat((0.8, 0.05, 0.05, 1)), False)
+    b.box(x + 33.4, y + 4.9, z + 6.4, 0.2, 0.2, 0.4, gray, False)
+    b.box(x + 30, y + 4.9, z + 6.8, 7, 0.2, 0.06, M["black"], False)       # rotor
+    b.box(x + 33.4, y + 1.5, z + 6.8, 0.2, 7, 0.06, M["black"], False)
+    # crew in orange vests
+    for fx, fy in ((x + 12.5, y + 1.5), (x + 26, y + 5), (x + 29, y + 8)):
+        tiny_fig(b, fx, fy, z + 4.4 + STUD_H, orange, white)
+
+
+def build_dinghy(b, x, y, z, M):
+    """Small yellow inflatable boat with outboard motor and a crew figure. Front at +x."""
+    yel = get_mat((1.0, 0.62, 0.0, 1))
+    b.box(x + 1.2, y, z - 0.3, 4, 2.4, 1.0, yel, False)
+    b.vcyl(x + 1.2, y + 1.2, z - 0.3, 1.2, 1.0, yel, 20)
+    b.vcyl(x + 5.2, y + 1.2, z - 0.3, 1.2, 1.0, yel, 20)
+    b.box(x + 0.8, y + 0.4, z + 0.3, 4.8, 1.6, 0.42, M["black"], False)   # floor
+    b.box(x - 0.6, y + 0.8, z + 0.3, 0.8, 0.8, 1.0, M["black"], False)    # motor
+    tiny_fig(b, x + 2.2, y + 1.0, z + 0.72, get_mat((0.02, 0.05, 0.2, 1)), M["black"])
+
+
+def _bob(ob, frames, amp=0.25, roll=0.02, phase=0.0, period=72):
+    """Gentle up/down + rocking keyframes so a boat floats on the moving waves."""
+    base_z, base_r = ob.location.z, tuple(ob.rotation_euler)
+    for f in range(1, frames + 2, 6):
+        a = (f / period) * math.tau + phase
+        ob.location.z = base_z + amp * math.sin(a)
+        ob.rotation_euler = (base_r[0] + roll * math.sin(a + 1.0), base_r[1] + roll * 0.6 * math.sin(a), base_r[2])
+        ob.keyframe_insert("location", index=2, frame=f)
+        ob.keyframe_insert("rotation_euler", frame=f)
+
+
+def build_ship_asset(export_path=None):
+    """Research ship + dinghy as standalone game assets at the origin. Optionally exports .glb."""
+    coll = collection("Brick Ship", clear=True)
+    M = {k: get_mat(v) for k, v in COL.items()}
+    b = Builder(off=(-20, -5, 0))
+    build_research_ship(b, 0, 0, 0, M)
+    ship = b.finish("Research Ship", coll)
+    d = Builder(off=(-3, -1.2, 0))
+    build_dinghy(d, 0, 0, 0, M)
+    dinghy = d.finish("Dinghy", coll, loc=(0, -12, 0))
+    if export_path:
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in coll.objects:
+            o.select_set(True)
+        bpy.ops.export_scene.gltf(filepath=export_path, use_selection=True, export_apply=True)
+    return ship, dinghy
+
+
 # ---------------------------------------------------------------- cinematic sea
 def wave_h(x, y, t=0.0):
     """Programmed brick waves: a long diagonal swell plus two smaller cross-waves.
@@ -909,7 +1015,7 @@ def _animated_sea(coll, size, wave_time, speed):
     return sea_ob, y_end
 
 
-def build_cinematic_sea(seed=5, wave_time=0.0, size=1.0, speed=1.2, seconds=10):
+def build_cinematic_sea(seed=5, wave_time=0.0, size=1.0, speed=1.2, seconds=10, ship=True):
     """Cinematic brick ocean like Bailey's reference: programmed waves of real bricks
     (smooth tiles in the troughs, studded plates on the crests), round-brick clouds,
     a glowing brick sun, horizon haze, fisheye camera with depth of field.
@@ -972,6 +1078,19 @@ def build_cinematic_sea(seed=5, wave_time=0.0, size=1.0, speed=1.2, seconds=10):
     setup_cinematic_render(scene)
     scene.render.fps = 24
     scene.frame_start, scene.frame_end = 1, int(seconds * 24)  # press play: the waves roll
+
+    if ship:  # research ship and dinghy, gently bobbing on the waves
+        M = {k: get_mat(v) for k, v in COL.items()}
+        sb = Builder(off=(-20, -5, 0))
+        build_research_ship(sb, 0, 0, 0, M)
+        ship_ob = sb.finish("Research Ship", coll, loc=(8 * max(size, 0.3), 48 * max(size, 0.3), 0.3),
+                            rot=(0, 0, math.radians(-20)))
+        _bob(ship_ob, scene.frame_end, amp=0.18, roll=0.015)
+        db = Builder(off=(-3, -1.2, 0))
+        build_dinghy(db, 0, 0, 0, M)
+        dinghy_ob = db.finish("Dinghy", coll, loc=(-7 * max(size, 0.3), 20 * max(size, 0.3), 0.4),
+                              rot=(0, 0, math.radians(30)))
+        _bob(dinghy_ob, scene.frame_end, amp=0.3, roll=0.05, phase=1.7, period=48)
     return coll
 
 
@@ -1068,6 +1187,16 @@ class BRICK_OT_cinematic_sea(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class BRICK_OT_ship(bpy.types.Operator):
+    bl_idname = "brick.ship"
+    bl_label = "Build Research Ship Asset"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        build_ship_asset()
+        return {"FINISHED"}
+
+
 class BRICK_PT_panel(bpy.types.Panel):
     bl_label = "Brick Builder"
     bl_space_type = "VIEW_3D"
@@ -1081,6 +1210,7 @@ class BRICK_PT_panel(bpy.types.Panel):
         lay.operator("brick.street", icon="AUTO")
         lay.operator("brick.taxi", icon="AUTO")
         lay.operator("brick.cinematic_sea", icon="CAMERA_DATA")
+        lay.operator("brick.ship", icon="MOD_OCEAN")
         box = lay.box()
         box.label(text="Character Builder")
         for prop in ("name", "skin", "shirt", "pants", "hair", "hat", "hat_color"):
@@ -1089,7 +1219,7 @@ class BRICK_PT_panel(bpy.types.Panel):
         box.operator("brick.random_character", icon="FILE_REFRESH")
 
 
-CLASSES = (BrickCharProps, BRICK_OT_character, BRICK_OT_random, BRICK_OT_beach, BRICK_OT_island, BRICK_OT_street, BRICK_OT_taxi, BRICK_OT_cinematic_sea, BRICK_PT_panel)
+CLASSES = (BrickCharProps, BRICK_OT_character, BRICK_OT_random, BRICK_OT_beach, BRICK_OT_island, BRICK_OT_street, BRICK_OT_taxi, BRICK_OT_cinematic_sea, BRICK_OT_ship, BRICK_PT_panel)
 
 
 def register():

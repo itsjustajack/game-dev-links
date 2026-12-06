@@ -178,3 +178,23 @@ def test_wave_time_moves_the_waves(bb):
 def test_material_roughness_can_be_set(bb):
     m = bb.get_mat((0.1, 0.2, 0.7), rough=0.12)
     assert m.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value == pytest.approx(0.12)
+
+
+# ---- research ship ----
+def test_ship_asset_builds_ship_and_dinghy(bb, tmp_path):
+    ship, dinghy = bb.build_ship_asset(str(tmp_path / "ship.glb"))
+    assert len(ship.data.polygons) > 500 and len(dinghy.data.polygons) > 50
+    assert (tmp_path / "ship.glb").stat().st_size > 10_000
+    top = max(v.co.z for v in ship.data.vertices)
+    bottom = min(v.co.z for v in ship.data.vertices)
+    assert bottom < 0 < top, "hull should sit partly below the waterline"
+
+
+def test_ship_bobs_on_the_cinematic_sea(bb):
+    coll = bb.build_cinematic_sea(size=0.15)
+    ship = coll.objects["Research Ship"]
+    scene = bpy.context.scene
+    scene.frame_set(1)
+    z1 = ship.matrix_world.translation.z
+    scene.frame_set(19)
+    assert ship.matrix_world.translation.z != pytest.approx(z1)
