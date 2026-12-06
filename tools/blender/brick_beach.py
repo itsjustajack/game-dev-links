@@ -153,6 +153,38 @@ class Builder:
         T = Matrix.Translation((x + self.off[0], y + self.off[1], z + self.off[2])) @ Matrix.Diagonal((r, r, h, 1))
         self._tag(bmesh.ops.create_uvsphere(self.bm, u_segments=20, v_segments=10, radius=1.0, matrix=T)["verts"], mat)
 
+    def hull(self, pts, mat):
+        """Smooth solid shape wrapped around the given points (curved hulls, raked bows)."""
+        self._flush()
+        o = self.off
+        vs = [self.bm.verts.new((p[0] + o[0], p[1] + o[1], p[2] + o[2])) for p in pts]
+        res = bmesh.ops.convex_hull(self.bm, input=vs)
+        if mat not in self.mats:
+            self.mats.append(mat)
+        mi = self.mats.index(mat)
+        for g in res["geom"]:
+            if isinstance(g, bmesh.types.BMFace):
+                g.material_index = mi
+        junk = [v for v in res["geom_interior"] + res["geom_unused"] if isinstance(v, bmesh.types.BMVert)]
+        if junk:
+            bmesh.ops.delete(self.bm, geom=junk, context="VERTS")
+
+    def beam(self, p0, p1, w, h, mat, round_=False):
+        """Straight bar from p0 to p1 (any angle): w wide, h tall; round_=True for a tube of width w."""
+        self._flush()
+        o = Vector(self.off)
+        a, c = Vector(p0) + o, Vector(p1) + o
+        d = c - a
+        T = Matrix.Translation((a + c) / 2)
+        if round_:
+            R = d.to_track_quat("Z", "Y").to_matrix().to_4x4()
+            vs = bmesh.ops.create_cone(self.bm, cap_ends=True, cap_tris=False, segments=16, radius1=1, radius2=1,
+                                       depth=1, matrix=T @ R @ Matrix.Diagonal((w / 2, w / 2, d.length, 1)))["verts"]
+        else:
+            R = d.to_track_quat("X", "Z").to_matrix().to_4x4()
+            vs = bmesh.ops.create_cube(self.bm, size=1.0, matrix=T @ R @ Matrix.Diagonal((d.length, w, h, 1)))["verts"]
+        self._tag(vs, mat)
+
     def finish(self, name, coll, loc=(0, 0, 0), rot=(0, 0, 0)):
         if self.chunks:
             self._flush(force=True)
@@ -693,71 +725,136 @@ def tiny_fig(b, x, y, z, shirt, hat=None):
         b.vcyl(x + 0.3, y + 0.2, z + 1.9, 0.26, 0.15, hat, 12)
 
 
+SHIP_LEN = 44  # bow tip x of build_research_ship
+
+
 def build_research_ship(b, x, y, z, M):
-    """Brick research vessel like Bailey's photo: navy hull, yellow stripe, white two-level
-    cabin with red band and dark windows, yellow crane, gray cage, deck tanks, helipad + helicopter.
-    Bow points to +x. About 40 long, 10 wide; waterline at z."""
-    hull, yel, white = get_mat((0.01, 0.02, 0.07, 1)), get_mat((1.0, 0.62, 0.0, 1)), M["white"]
-    deck, gray, red = get_mat((0.55, 0.55, 0.57, 1)), get_mat((0.3, 0.3, 0.32, 1)), get_mat((0.45, 0.02, 0.03, 1))
-    glass, orange = glass_mat(), get_mat((1.0, 0.25, 0.0, 1))
-    zb = z - 1.6
-    b.box(x, y, zb, 32, 10, 5.6, hull, False)                              # main hull
-    for k in range(6):                                                     # pointed bow
-        w = 10 - 1.6 * k
-        b.box(x + 32 + k * 1.4, y + (10 - w) / 2, zb + k * 0.45, 1.4, w, 5.6 - k * 0.45, hull, False)
-    for side in (y - 0.06, y + 9.96):
-        b.box(x, side, z + 3.3, 32, 0.1, 0.35, yel, False)                 # yellow stripe
-    b.box(x, y + 0.3, z + 4.0, 34, 9.4, PLATE, deck)                       # studded deck
-    # cabin (stern)
-    b.box(x + 1, y + 1, z + 4.4, 10, 8, BRICK * 2, white, False)
-    b.box(x + 1, y + 1, z + 6.8, 10, 8, PLATE, red, False)
-    b.box(x + 2, y + 1.5, z + 7.2, 8, 7, BRICK * 2, white, False)
-    b.box(x + 1.95, y + 1.45, z + 8.0, 8.1, 7.1, BRICK, glass, False)     # window band
-    b.box(x + 1.5, y + 1, z + 9.6, 9, 8, PLATE, white)
-    b.box(x + 3, y + 4, z + 10.0 + STUD_H, 1, 2, BRICK, red, False)
-    b.box(x + 5, y + 4.8, z + 10.0, 0.3, 0.3, 3, gray, False)             # radar mast
-    b.box(x + 4.2, y + 4.8, z + 12.6, 2, 0.3, 0.2, gray, False)
-    for side in (y + 0.4, y + 8.9):
-        b.box(x + 3, side, z + 5.2, 4, 0.7, 0.8, orange, False)          # lifeboats
-    # crane
-    b.box(x + 12, y + 3, z + 4.4, 4, 4, BRICK * 2, white, False)
-    for k in range(9):
-        b.box(x + 13.5 + k * 0.9, y + 4.5, z + 6.8 + k * 0.85, 1.2, 1, 1.0, yel, False)
-    b.box(x + 21.8, y + 4.9, z + 6.0, 0.08, 0.08, 8.4, M["black"], False)  # hook line
-    # gray cage / ladder frame
-    for cx in (x + 22, x + 25):
-        for cy in (y + 3, y + 7):
-            b.box(cx, cy, z + 4.4, 0.3, 0.3, 5, gray, False)
-    for k in range(5):
-        b.box(x + 22, y + 3, z + 4.9 + k * 1.1, 3.3, 0.3, 0.15, gray, False)
-        b.box(x + 22, y + 7, z + 4.9 + k * 1.1, 3.3, 0.3, 0.15, gray, False)
-    # white deck tanks
-    b.box(x + 13, y + 0.6, z + 4.4, 17, 1.5, 1.2, white, False)
-    b.box(x + 13, y + 7.9, z + 4.4, 17, 1.5, 1.2, white, False)
-    # helipad + helicopter (bow)
-    b.vcyl(x + 33.5, y + 5, z + 4.4, 3.6, 0.3, gray, 24)
-    b.vcyl(x + 33.5, y + 5, z + 4.7, 3.0, 0.03, yel, 24)
-    b.vcyl(x + 33.5, y + 5, z + 4.71, 2.7, 0.03, gray, 24)
-    b.box(x + 32, y + 4, z + 4.9, 3, 2, 1.5, get_mat((0.8, 0.05, 0.05, 1)), False)
-    b.dome(x + 32, y + 5, z + 5.6, 1.1, 0.9, glass)
-    b.box(x + 35, y + 4.8, z + 5.7, 2.6, 0.4, 0.4, get_mat((0.8, 0.05, 0.05, 1)), False)
-    b.box(x + 33.4, y + 4.9, z + 6.4, 0.2, 0.2, 0.4, gray, False)
-    b.box(x + 30, y + 4.9, z + 6.8, 7, 0.2, 0.06, M["black"], False)       # rotor
-    b.box(x + 33.4, y + 1.5, z + 6.8, 0.2, 7, 0.06, M["black"], False)
-    # crew in orange vests
-    for fx, fy in ((x + 12.5, y + 1.5), (x + 26, y + 5), (x + 29, y + 8)):
-        tiny_fig(b, fx, fy, z + 4.4 + STUD_H, orange, white)
+    """Brick research vessel like Bailey's underwater-diorama photo.
+    Navy hull with a raked, rising bow and yellow stripe; white two-level cabin with window rows,
+    dark-red band, framed bridge windows, black roof, radar dome + mast, orange life rings;
+    yellow crane boom with hook line into a gray diving cage; long white deck pipe;
+    helipad with a red/white helicopter (bubble canopy, pilot, tail boom, fin, tail rotor, skids);
+    crew in orange vests. Bow points to +x. About 44 long, 10 wide; waterline at z."""
+    navy, yel, white = get_mat((0.01, 0.02, 0.07, 1)), get_mat((1.0, 0.62, 0.0, 1)), M["white"]
+    deck, gray, dred = get_mat((0.55, 0.55, 0.57, 1)), get_mat((0.3, 0.3, 0.32, 1)), get_mat((0.35, 0.0, 0.02, 1))
+    red, black, orange = get_mat((0.8, 0.04, 0.04, 1)), M["black"], get_mat((1.0, 0.25, 0.0, 1))
+    win = get_mat((0.02, 0.03, 0.06, 1), rough=0.05)
+    glass = glass_mat()
+    zb, zt = z - 1.6, z + 4.0           # hull bottom / hull top
+    zd = zt + PLATE                     # deck surface
+    # hull: one smooth piece, flat stern, flared bow that rises to a point
+    b.hull([(x, y, zb), (x, y + 10, zb), (x, y, zt), (x, y + 10, zt),
+            (x + 30, y, zb), (x + 30, y + 10, zb), (x + 30, y, zt), (x + 30, y + 10, zt),
+            (x + 38, y + 1.5, zb + 0.8), (x + 38, y + 8.5, zb + 0.8),
+            (x + 37, y + 0.3, zt + 0.4), (x + 37, y + 9.7, zt + 0.4),
+            (x + SHIP_LEN, y + 5, zt + 1.0), (x + 41.5, y + 5, zb + 1.6)], navy)
+    for s in (-1, 1):                   # yellow stripe on both sides, bending round the bow
+        sy = y + 5 + s * 5.05
+        b.beam((x, sy, zt - 0.5), (x + 30, sy, zt - 0.5), 0.1, 0.35, yel)
+        b.beam((x + 30, sy, zt - 0.5), (x + 37.3, y + 5 + s * 4.75, zt - 0.1), 0.1, 0.35, yel)
+    b.box(x + 0.2, y + 0.3, zt, 36, 9.4, PLATE, deck)                    # studded deck
+
+    # cabin at the stern
+    b.box(x + 1, y + 1, zd, 11, 8, BRICK * 2, white, False)             # lower level
+    for i in range(8):                                                   # side window rows
+        wx = x + 1.6 + i * 1.25
+        b.box(wx, y + 0.94, zd + 1.1, 0.7, 0.1, 0.8, win, False)
+        b.box(wx, y + 8.96, zd + 1.1, 0.7, 0.1, 0.8, win, False)
+    for j in range(4):                                                   # front windows + door
+        b.box(x + 11.96, y + 1.8 + j * 1.7, zd + 1.1, 0.1, 0.9, 0.8, win, False)
+    b.box(x + 11.96, y + 4.4, zd, 0.1, 1.2, 1.9, gray, False)
+    for s in (y + 0.84, y + 9.0):                                        # orange life rings
+        for rx in (x + 3.2, x + 9.2):
+            b.cyl(rx, s, zd + 1.5, 0.45, 0.16, orange)
+            b.cyl(rx, s - 0.02 if s < y + 5 else s + 0.02, zd + 1.5, 0.2, 0.16, white)
+    b.box(x + 0.9, y + 0.9, zd + 2.4, 11.2, 8.2, PLATE, dred, False)    # dark-red band
+    b.box(x + 2, y + 1.4, zd + 2.8, 9, 7.2, BRICK * 2, white, False)    # bridge
+    b.box(x + 1.95, y + 1.35, zd + 3.6, 9.1, 7.3, 1.0, win, False)      # bridge windows
+    for k in range(7):                                                   # white window frames
+        b.box(x + 11.0, y + 1.5 + k * 1.15, zd + 3.55, 0.12, 0.14, 1.1, white, False)
+        b.box(x + 2.2 + k * 1.3, y + 1.28, zd + 3.55, 0.14, 0.12, 1.1, white, False)
+        b.box(x + 2.2 + k * 1.3, y + 8.6, zd + 3.55, 0.14, 0.12, 1.1, white, False)
+    b.box(x + 1.6, y + 1, zd + 5.2, 10, 8, PLATE, black)                 # black roof
+    b.box(x + 3, y + 2, zd + 5.6 + STUD_H, 2, 2, BRICK, red, False)
+    b.box(x + 3, y + 6, zd + 5.6 + STUD_H, 2, 1, BRICK, get_mat((0.0, 0.2, 0.7, 1)), False)
+    b.vcyl(x + 8.5, y + 3, zd + 5.6, 0.5, 0.6, white, 16)              # radar dome
+    b.dome(x + 8.5, y + 3, zd + 6.2, 0.5, 0.45, white)
+    b.box(x + 6.3, y + 5.85, zd + 5.6, 0.3, 0.3, 4.0, gray, False)       # mast
+    b.box(x + 5.2, y + 5.85, zd + 8.4, 2.5, 0.3, 0.2, gray, False)
+    b.vcyl(x + 6.45, y + 6.0, zd + 9.6, 0.2, 0.3, get_mat((1.0, 0.8, 0.0, 1), emit=2.0), 12)
+
+    # crane: white base, yellow turret, one solid angled boom, hook line into the diving cage
+    b.box(x + 13, y + 3.5, zd, 3, 3, BRICK * 2, white, False)
+    b.box(x + 13.4, y + 3.9, zd + 2.4, 2.2, 2.2, BRICK, yel, False)
+    b.beam((x + 14.5, y + 5, zd + 3.2), (x + 23, y + 5, zd + 12), 1.2, 1.2, yel)
+    b.beam((x + 15.4, y + 5, zd + 2.6), (x + 18.2, y + 5, zd + 6.3), 0.45, 0.45, gray, round_=True)
+    b.box(x + 22.6, y + 4.6, zd + 11.6, 0.8, 0.8, 0.8, yel, False)       # boom head
+    b.box(x + 22.96, y + 4.96, zd + 6.6, 0.08, 0.08, 5.0, black, False)  # hook line
+    b.box(x + 22.8, y + 4.8, zd + 6.2, 0.4, 0.4, 0.4, gray, False)       # hook
+    # gray diving cage with ladder rungs
+    for cx in (x + 21.5, x + 24.2):
+        for cy in (y + 3.5, y + 6.2):
+            b.box(cx, cy, zd, 0.3, 0.3, 6, gray, False)
+    for k in range(7):
+        zk = zd + 0.5 + k * 0.8
+        for cy in (y + 3.5, y + 6.2):
+            b.box(x + 21.5, cy, zk, 3.0, 0.3, 0.15, gray, False)
+        b.box(x + 21.5, y + 3.5, zk, 0.3, 3.0, 0.15, gray, False)
+    b.box(x + 21.5, y + 3.5, zd + 5.8, 3.0, 3.0, 0.2, gray, False)       # cage roof frame
+    # long white deck pipe on stands
+    b.beam((x + 13, y + 1.4, zd + 0.9), (x + 31, y + 1.4, zd + 0.9), 1.1, 1.1, white, round_=True)
+    b.beam((x + 30.6, y + 1.4, zd + 0.9), (x + 31.2, y + 1.4, zd + 0.9), 1.2, 1.2, yel, round_=True)
+    for px in (x + 15, x + 21, x + 27):
+        b.box(px, y + 1, zd, 0.6, 0.8, 0.4, gray, False)
+    b.box(x + 17, y + 7.6, zd, 2, 1.4, BRICK, gray, False)               # winch
+    b.cyl(x + 18, y + 7.4, zd + 1.4, 0.5, 1.8, yel)
+
+    # helipad at the bow with the helicopter (nose toward the bow)
+    hx, hy = x + 33.5, y + 5
+    b.vcyl(hx, hy, zd + 0.1, 3.4, 0.3, gray, 28)
+    b.vcyl(hx, hy, zd + 0.4, 3.0, 0.04, yel, 28)
+    b.vcyl(hx, hy, zd + 0.41, 2.75, 0.04, gray, 28)
+    zh = zd + 0.45
+    for s in (-1, 1):                                                    # skids + struts
+        b.beam((hx - 1.7, hy + s * 0.9, zh + 0.1), (hx + 1.5, hy + s * 0.9, zh + 0.1), 0.16, 0.16, black, True)
+        b.beam((hx + 1.5, hy + s * 0.9, zh + 0.1), (hx + 1.85, hy + s * 0.9, zh + 0.35), 0.16, 0.16, black, True)
+        for sx in (hx - 0.9, hx + 0.7):
+            b.box(sx, hy + s * 0.9 - 0.06, zh + 0.1, 0.12, 0.12, 0.45, black, False)
+    b.box(hx - 1.3, hy - 1.0, zh + 0.5, 2.6, 2.0, 0.8, white, False)      # white belly
+    b.box(hx - 1.3, hy - 1.0, zh + 1.3, 2.0, 2.0, 1.0, red, False)        # red top
+    b.box(hx - 0.8, hy - 0.6, zh + 2.3, 1.2, 1.2, 0.3, red, False)
+    tiny_fig(b, hx + 0.6, hy - 0.3, zh + 0.5, white, red)                # pilot
+    b.dome(hx + 1.1, hy, zh + 1.25, 1.15, 1.05, glass)                    # clear bubble canopy
+    b.beam((hx - 1.2, hy, zh + 1.9), (hx - 4.6, hy, zh + 2.2), 0.5, 0.5, red, True)   # tail boom
+    b.box(hx - 4.9, hy - 0.08, zh + 1.9, 0.7, 0.16, 1.3, red, False)      # fin
+    b.box(hx - 4.4, hy - 0.7, zh + 2.05, 0.5, 1.4, 0.1, white, False)     # tail plane
+    for s in (-1, 1):                                                    # tail rotor
+        b.beam((hx - 5.0, hy + 0.2, zh + 2.6 - 0.5 * s), (hx - 4.0, hy + 0.2, zh + 2.6 + 0.5 * s), 0.05, 0.14, black)
+    b.vcyl(hx - 0.2, hy, zh + 2.6, 0.14, 0.45, gray, 12)                 # rotor mast + hub
+    b.vcyl(hx - 0.2, hy, zh + 3.0, 0.32, 0.16, black, 16)
+    for ang in (45, 135):                                                # crossed main blades
+        c, s = math.cos(math.radians(ang)) * 3.4, math.sin(math.radians(ang)) * 3.4
+        b.beam((hx - 0.2 - c, hy - s, zh + 3.12), (hx - 0.2 + c, hy + s, zh + 3.12), 0.4, 0.06, black)
+
+    # crew in orange vests and white helmets
+    for fx, fy in ((x + 12.4, y + 1.0), (x + 20.2, y + 6.8), (x + 25.6, y + 4.4), (x + 28.6, y + 8.0)):
+        tiny_fig(b, fx, fy, zd + STUD_H, orange, white)
 
 
 def build_dinghy(b, x, y, z, M):
-    """Small yellow inflatable boat with outboard motor and a crew figure. Front at +x."""
-    yel = get_mat((1.0, 0.62, 0.0, 1))
-    b.box(x + 1.2, y, z - 0.3, 4, 2.4, 1.0, yel, False)
-    b.vcyl(x + 1.2, y + 1.2, z - 0.3, 1.2, 1.0, yel, 20)
-    b.vcyl(x + 5.2, y + 1.2, z - 0.3, 1.2, 1.0, yel, 20)
-    b.box(x + 0.8, y + 0.4, z + 0.3, 4.8, 1.6, 0.42, M["black"], False)   # floor
-    b.box(x - 0.6, y + 0.8, z + 0.3, 0.8, 0.8, 1.0, M["black"], False)    # motor
-    tiny_fig(b, x + 2.2, y + 1.0, z + 0.72, get_mat((0.02, 0.05, 0.2, 1)), M["black"])
+    """Yellow inflatable dinghy: two round side tubes, rounded bow, black floor and transom,
+    outboard motor, one crew figure. Front at +x; tubes ride at the waterline z."""
+    yel, black, gray = get_mat((1.0, 0.62, 0.0, 1)), M["black"], get_mat((0.3, 0.3, 0.32, 1))
+    zc, r = z + 0.1, 0.45
+    for ty in (y + 0.45, y + 1.95):                                      # side tubes with round ends
+        b.beam((x + 0.6, ty, zc), (x + 4.8, ty, zc), 2 * r, 2 * r, yel, round_=True)
+        b.dome(x + 0.6, ty, zc, r, r, yel)
+    b.vcyl(x + 4.8, y + 1.2, zc - r, 1.2, 2 * r, yel, 24)              # rounded bow
+    b.box(x + 0.5, y + 0.5, zc - r, 4.4, 1.4, 0.55, black, False)       # floor
+    b.box(x + 0.3, y + 0.45, zc - r, 0.3, 1.5, 0.95, black, False)      # transom
+    b.box(x - 0.4, y + 0.9, zc + 0.1, 0.7, 0.6, 0.8, black, False)      # outboard motor
+    b.box(x - 0.15, y + 1.1, zc - 0.9, 0.2, 0.2, 1.0, gray, False)
+    tiny_fig(b, x + 2.4, y + 1.0, zc - r + 0.55, get_mat((0.02, 0.05, 0.2, 1)), black)
 
 
 def _bob(ob, frames, amp=0.25, roll=0.02, phase=0.0, period=72):
@@ -775,7 +872,7 @@ def build_ship_asset(export_path=None):
     """Research ship + dinghy as standalone game assets at the origin. Optionally exports .glb."""
     coll = collection("Brick Ship", clear=True)
     M = {k: get_mat(v) for k, v in COL.items()}
-    b = Builder(off=(-20, -5, 0))
+    b = Builder(off=(-SHIP_LEN / 2, -5, 0))
     build_research_ship(b, 0, 0, 0, M)
     ship = b.finish("Research Ship", coll)
     d = Builder(off=(-3, -1.2, 0))
@@ -1143,7 +1240,7 @@ def build_cinematic_sea(seed=5, wave_time=0.0, size=1.0, speed=1.2, seconds=10, 
 
     if ship:  # research ship and dinghy, gently bobbing on the waves
         M = {k: get_mat(v) for k, v in COL.items()}
-        sb = Builder(off=(-20, -5, 0))
+        sb = Builder(off=(-SHIP_LEN / 2, -5, 0))
         build_research_ship(sb, 0, 0, 0, M)
         ship_ob = sb.finish("Research Ship", coll, loc=(8 * max(size, 0.3), 48 * max(size, 0.3), 0.3),
                             rot=(0, 0, math.radians(-20)))
