@@ -5,6 +5,7 @@ HOW TO USE
   2. In the 3D view press N > "Bricks" tab.
      - Build Jungle Island: brick tropical island with jungle + seagulls.
      - Build Taxi Street: brick road, yellow taxi, tree, bench, blue backdrop.
+     - Build Taxi Asset: just the taxi at the center, ready to export for games.
      - Build Beach: makes the brick ocean, sand, clouds, sun, palm tree,
        umbrella, sandcastle, 3 characters, camera and light.
      - Character Builder: pick colors + hat, then "Build Character"
@@ -423,25 +424,98 @@ def build_island(seed=3):
 
 
 # ---------------------------------------------------------------- taxi street
+def glass_mat():
+    m = bpy.data.materials.get("Brick_glass")
+    if m:
+        return m
+    m = get_mat((0.05, 0.07, 0.08, 1))
+    m.name = "Brick_glass"
+    bsdf = m.node_tree.nodes.get("Principled BSDF")
+    for key in ("Transmission Weight", "Transmission"):
+        if bsdf and key in bsdf.inputs:
+            bsdf.inputs[key].default_value = 0.85
+            bsdf.inputs["Roughness"].default_value = 0.05
+            break
+    return m
+
+
 def build_taxi(b, x, y, z, M):
-    yel, blk, glass, gray = get_mat((1.0, 0.7, 0.02, 1)), M["black"], get_mat((0.05, 0.08, 0.1, 1)), get_mat((0.5, 0.5, 0.52, 1))
-    b.box(x, y, z + 0.6, 10, 4, PLATE, blk, False)                 # chassis
-    b.box(x, y, z + 1.0, 10, 4, BRICK, yel, False)                 # body
-    b.box(x - 0.3, y + 0.5, z + 1.1, 0.3, 3, 0.6, gray, False)     # front bumper
-    b.box(x + 10, y + 0.5, z + 1.1, 0.3, 3, 0.6, gray, False)      # rear bumper
-    b.box(x, y - 0.05, z + 1.6, 10, 0.1, 0.25, blk, False)         # side stripes
-    b.box(x, y + 3.95, z + 1.6, 10, 0.1, 0.25, blk, False)
-    b.box(x, y, z + 2.2, 2, 4, PLATE, yel)                         # hood studs
-    b.box(x + 2, y + 0.2, z + 2.2, 5, 3.6, BRICK, glass, False)    # windows
-    b.box(x + 7, y, z + 2.2, 3, 4, PLATE, yel)                     # trunk lid
-    b.box(x + 2, y, z + 3.4, 5, 4, PLATE, yel, False)              # roof
-    b.box(x + 4, y + 1, z + 3.8, 1, 2, BRICK * 0.8, M["white"], False)  # TAXI sign
-    for i in range(4):
-        b.box(x + 3.95, y + 1.1 + i * 0.45, z + 4.3 if i % 2 else z + 4.0, 0.1, 0.4, 0.3, blk, False)
+    """Yellow brick taxi, front at x, 10 long (x) by 4 wide (y)."""
+    yel, blk, gray = get_mat((1.0, 0.65, 0.0, 1)), M["black"], get_mat((0.45, 0.45, 0.47, 1))
+    light, red = get_mat((0.95, 0.95, 0.85, 1), emit=2.0), get_mat((0.8, 0.02, 0.02, 1), emit=1.5)
+    glass, skin = glass_mat(), get_mat((1.0, 0.75, 0.05, 1))
+    b.box(x, y, z + 0.6, 10, 4, PLATE, blk, False)                    # chassis
+    b.box(x, y, z + 1.0, 10, 4, BRICK, yel, False)                    # body
+    for side in (y - 0.06, y + 3.96):
+        b.box(x, side, z + 1.45, 10, 0.1, 0.22, blk, False)           # side stripe
+        b.box(x + 3, side - 0.01, z + 1.75, 4, 0.12, 0.42, M["white"], False)  # door sign panel
+        for i in range(4):                                            # checker ends
+            for cx in (x + 3.05, x + 6.55):
+                b.box(cx + (i % 2) * 0.2, side - 0.02, z + 1.77 + (i // 2) * 0.2, 0.2, 0.14, 0.18, blk, False)
+        for wx in (x + 1.8, x + 8.2):                                 # black wheel arches
+            b.box(wx - 1.15, side - 0.02, z + 1.9, 2.3, 0.14, 0.15, blk, False)
+    b.box(x - 0.3, y + 0.3, z + 1.0, 0.3, 3.4, 0.5, gray, False)      # front bumper
+    b.box(x - 0.1, y + 1.4, z + 1.5, 0.1, 1.2, 0.5, gray, False)      # grille
+    for ly in (y + 0.4, y + 2.8):
+        b.box(x - 0.12, ly, z + 1.6, 0.12, 0.8, 0.4, light, False)    # headlights
+        b.box(x + 10, ly, z + 1.6, 0.12, 0.8, 0.4, red, False)        # tail lights
+    b.box(x + 10, y + 0.3, z + 1.0, 0.3, 3.4, 0.5, gray, False)       # rear bumper
+    b.box(x, y, z + 2.2, 2.5, 4, PLATE, yel)                          # hood with studs
+    b.box(x + 7.5, y, z + 2.2, 2.5, 4, PLATE, yel)                    # trunk lid
+    b.box(x + 2.5, y + 0.15, z + 2.2, 5, 3.7, BRICK, glass, False)    # cabin glass
+    for px in (x + 2.5, x + 4.85, x + 7.2):
+        for py in (y, y + 3.7):
+            b.box(px, py, z + 2.2, 0.3, 0.3, BRICK, yel, False)       # pillars
+    b.box(x + 4.4, y + 0.8, z + 2.2, 1, 1, 0.6, blk, False)           # driver torso
+    b.box(x + 4.5, y + 0.9, z + 2.8, 0.8, 0.8, 0.55, skin, False)     # driver head
+    b.box(x + 2.5, y, z + 3.4, 5, 4, PLATE, yel)                      # roof with studs
+    b.box(x + 4, y + 1.5, z + 3.8 + STUD_H, 2, 1, PLATE, blk, False)  # roof sign base
+    b.box(x + 4, y + 1.5, z + 4.2 + STUD_H, 2, 1, 0.55, yel, False)   # roof sign
+    b.box(x + 4.2, y + 1.6, z + 4.75 + STUD_H, 1.6, 0.8, 0.12, blk, False)
     for wx in (x + 1.8, x + 8.2):
-        for wy in (y - 0.2, y + 3.4):
-            b.cyl(wx, wy, z + 0.9, 0.9, 0.8, blk)
-            b.cyl(wx, wy + (-0.05 if wy < y else 0.45), z + 0.9, 0.45, 0.4, gray)
+        b.cyl(wx, y - 0.3, z + 0.9, 0.9, 0.9, blk)                    # tires
+        b.cyl(wx, y + 3.4, z + 0.9, 0.9, 0.9, blk)
+        b.cyl(wx, y - 0.38, z + 0.9, 0.5, 0.1, gray)                  # hubs
+        b.cyl(wx, y + 4.28, z + 0.9, 0.5, 0.1, gray)
+
+
+def taxi_text(coll, x, y, z, parent=None):
+    """Black 'TAXI' letters on both door signs (real mesh, exports to games)."""
+    blk = get_mat(COL["black"])
+    for side, rz in ((y - 0.09, 0), (y + 4.09, math.pi)):
+        cu = bpy.data.curves.new("TaxiText", "FONT")
+        cu.body, cu.size, cu.extrude = "TAXI", 0.36, 0.015
+        cu.align_x, cu.align_y = "CENTER", "CENTER"
+        tob = bpy.data.objects.new("TaxiText", cu)
+        coll.objects.link(tob)
+        tob.location, tob.rotation_euler = (x + 5, side, z + 1.96), (math.pi / 2, 0, rz)
+        dg = bpy.context.evaluated_depsgraph_get()
+        me = bpy.data.meshes.new_from_object(tob.evaluated_get(dg))
+        me.materials.append(blk)
+        mob = bpy.data.objects.new("TaxiLetters", me)
+        mob.matrix_world = tob.matrix_world.copy()
+        coll.objects.link(mob)
+        bpy.data.objects.remove(tob, do_unlink=True)
+        bpy.data.curves.remove(cu)
+        if parent:
+            mob.parent = parent
+            mob.matrix_parent_inverse = parent.matrix_world.inverted()
+
+
+def build_taxi_asset(export_path=None):
+    """Standalone taxi at the origin, ready for games. Optionally exports .glb."""
+    coll = collection("Brick Taxi", clear=True)
+    M = {k: get_mat(v) for k, v in COL.items()}
+    b = Builder(off=(-5, -2, 0))
+    build_taxi(b, 0, 0, 0, M)
+    ob = b.finish("Brick Taxi", coll)
+    taxi_text(coll, -5, -2, 0, parent=ob)
+    if export_path:
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in coll.objects:
+            o.select_set(True)
+        bpy.ops.export_scene.gltf(filepath=export_path, use_selection=True, export_apply=True)
+    return ob
 
 
 def build_street(seed=1):
@@ -481,6 +555,7 @@ def build_street(seed=1):
         b.box(19 - i * 0.6, 6, BRICK * 10 + i * PLATE, 11 + i * 0.6, 8, PLATE, M["blue"], False)
     build_taxi(b, -6, -7, PLATE, M)
     b.finish("Street", coll)
+    taxi_text(coll, -6, -7, PLATE)
 
     wall = Builder()                                                  # blue baseplate backdrop
     wall.box(-30, 0, 0, 60, 26, PLATE, base_blue)
@@ -577,6 +652,16 @@ class BRICK_OT_street(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class BRICK_OT_taxi(bpy.types.Operator):
+    bl_idname = "brick.taxi"
+    bl_label = "Build Taxi Asset"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        build_taxi_asset()
+        return {"FINISHED"}
+
+
 class BRICK_PT_panel(bpy.types.Panel):
     bl_label = "Brick Builder"
     bl_space_type = "VIEW_3D"
@@ -588,6 +673,7 @@ class BRICK_PT_panel(bpy.types.Panel):
         lay.operator("brick.beach", icon="WORLD")
         lay.operator("brick.island", icon="OUTLINER_OB_FORCE_FIELD")
         lay.operator("brick.street", icon="AUTO")
+        lay.operator("brick.taxi", icon="AUTO")
         box = lay.box()
         box.label(text="Character Builder")
         for prop in ("name", "skin", "shirt", "pants", "hair", "hat", "hat_color"):
@@ -596,7 +682,7 @@ class BRICK_PT_panel(bpy.types.Panel):
         box.operator("brick.random_character", icon="FILE_REFRESH")
 
 
-CLASSES = (BrickCharProps, BRICK_OT_character, BRICK_OT_random, BRICK_OT_beach, BRICK_OT_island, BRICK_OT_street, BRICK_PT_panel)
+CLASSES = (BrickCharProps, BRICK_OT_character, BRICK_OT_random, BRICK_OT_beach, BRICK_OT_island, BRICK_OT_street, BRICK_OT_taxi, BRICK_PT_panel)
 
 
 def register():
