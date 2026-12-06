@@ -85,12 +85,24 @@ def get_mat(rgba, emit=0.0, rough=0.25):
 class Builder:
     """Collects many bricks into one mesh (fast, even with thousands)."""
 
+    CHUNK = 3000  # bmesh ops slow down on big meshes, so build in small chunks and merge at the end
+
     def __init__(self, off=(0, 0, 0)):
         self.bm = bmesh.new()
         self.mats = []
         self.off = off
+        self.chunks = []
+
+    def _flush(self, force=False):
+        if force or len(self.bm.faces) > self.CHUNK:
+            me = bpy.data.meshes.new("_brick_chunk")
+            self.bm.to_mesh(me)
+            self.bm.free()
+            self.bm = bmesh.new()
+            self.chunks.append(me)
 
     def box(self, x, y, z, sx, sy, sz, mat, studs=True, seg=12):
+        self._flush()
         x, y, z = x + self.off[0], y + self.off[1], z + self.off[2]
         if mat not in self.mats:
             self.mats.append(mat)
@@ -109,6 +121,7 @@ class Builder:
 
     def cyl(self, x, y, z, r, depth, mat):
         """Wheel-style cylinder lying along Y, starting at y."""
+        self._flush()
         x, y, z = x + self.off[0], y + self.off[1], z + self.off[2]
         if mat not in self.mats:
             self.mats.append(mat)
@@ -129,16 +142,25 @@ class Builder:
 
     def vcyl(self, x, y, z, r, h, mat, seg=20):
         """Upright round brick/plate centered on (x, y), bottom at z."""
+        self._flush()
         T = Matrix.Translation((x + self.off[0], y + self.off[1], z + self.off[2] + h / 2))
         self._tag(bmesh.ops.create_cone(self.bm, cap_ends=True, cap_tris=False, segments=seg,
                                         radius1=r, radius2=r, depth=h, matrix=T)["verts"], mat)
 
     def dome(self, x, y, z, r, h, mat):
         """Rounded dome top of radius r and height h, sitting on z."""
+        self._flush()
         T = Matrix.Translation((x + self.off[0], y + self.off[1], z + self.off[2])) @ Matrix.Diagonal((r, r, h, 1))
         self._tag(bmesh.ops.create_uvsphere(self.bm, u_segments=20, v_segments=10, radius=1.0, matrix=T)["verts"], mat)
 
     def finish(self, name, coll, loc=(0, 0, 0), rot=(0, 0, 0)):
+        if self.chunks:
+            self._flush(force=True)
+            self.bm = bmesh.new()
+            for ch in self.chunks:
+                self.bm.from_mesh(ch)  # appends each chunk
+                bpy.data.meshes.remove(ch)
+            self.chunks = []
         me = bpy.data.meshes.new(name)
         self.bm.to_mesh(me)
         self.bm.free()
@@ -690,25 +712,25 @@ def round_studs(b, x, y, z, r, mat):
 
 
 def round_cloud(b, cx, cy, cz, s, white, under):
-    """Puffy cloud made of round bricks: tubes underneath, round plate, round brick,
-    stepped round plates on top with studs, like a real brick-built cloud."""
-    for i in range(int(4 + s * 1.5)):
+    """Tall bubbly cloud made of round bricks: tubes underneath, round plate,
+    stacked round bricks (taller in the middle) and a rounded dome brick on top."""
+    for i in range(int(6 + s * 1.5)):
         ang = random.uniform(0, math.tau)
-        rr = random.uniform(0, 1) ** 0.7
-        px, py = cx + math.cos(ang) * rr * s * 2.4, cy + math.sin(ang) * rr * s * 0.9
-        r = max(1.2, round(s * random.uniform(0.55, 0.9) * (1.2 - rr * 0.5)))
-        tall = BRICK * (1 + (rr < 0.4) + (rr < 0.2))
-        for k in range(int(r)):                                   # tubes under the plate
-            a = k / max(1, int(r)) * math.tau
-            b.vcyl(px + math.cos(a) * (r - 0.8), py + math.sin(a) * (r - 0.8), cz - 0.3, 0.32, 0.3, under, 10)
+        rr = random.uniform(0, 1) ** 0.8
+        px, py = cx + math.cos(ang) * rr * s * 2.2, cy + math.sin(ang) * rr * s * 0.8
+        r = max(1.0, round(s * random.uniform(0.35, 0.6) * (1.3 - rr * 0.6)))
+        stack = 1 + int((1 - rr) * 3 + random.random())           # middle puffs stand taller
+        for k in range(int(r) + 1):                               # tubes under the plate
+            a = k / (int(r) + 1) * math.tau
+            b.vcyl(px + math.cos(a) * (r - 0.7), py + math.sin(a) * (r - 0.7), cz - 0.3, 0.3, 0.3, under, 10)
         b.vcyl(px, py, cz, r, PLATE, under)                       # bottom round plate
-        b.vcyl(px, py, cz + PLATE, r, tall, white)                # round brick
-        z = cz + PLATE + tall
-        for f in (0.75, 0.45):                                    # stepped round plates
-            rr2 = max(1.0, round(r * f))
-            b.vcyl(px, py, z, rr2, PLATE, white)
-            z += PLATE
-        round_studs(b, px, py, z, max(1.0, round(r * 0.45)), white)
+        z = cz + PLATE
+        for k in range(stack):                                    # stacked round bricks
+            b.vcyl(px, py, z, r, BRICK, white)
+            z += BRICK
+        b.dome(px, py, z, r, r * 0.8, white)                      # rounded dome top
+        if r >= 2:
+            round_studs(b, px, py, z + r * 0.8 - 0.1, max(1.0, r * 0.35), white)
 
 
 def _sky_gradient(world, horizon, zenith, strength=1.0):
@@ -772,38 +794,134 @@ def setup_cinematic_render(scene, samples=96):
         pass
 
 
-def build_cinematic_sea(seed=5, wave_time=0.0, size=1.0):
+class _Nodes:
+    """Tiny helper to build Geometry Nodes math from Python."""
+
+    def __init__(self, ng):
+        self.n, self.l = ng.nodes, ng.links
+
+    def _set(self, sock, v):
+        if isinstance(v, (int, float)):
+            sock.default_value = v
+        else:
+            self.l.new(v, sock)
+
+    def m(self, op, a, b=None):
+        nd = self.n.new("ShaderNodeMath")
+        nd.operation = op
+        self._set(nd.inputs[0], a)
+        if b is not None:
+            self._set(nd.inputs[1], b)
+        return nd.outputs[0]
+
+    def add(self, *xs):
+        out = xs[0]
+        for x in xs[1:]:
+            out = self.m("ADD", out, x)
+        return out
+
+    def mul(self, a, b):
+        return self.m("MULTIPLY", a, b)
+
+    def sin(self, a):
+        return self.m("SINE", a)
+
+
+def _wave_nodes(ng, speed, t0):
+    """Same formula as wave_h(), but live in Geometry Nodes and driven by the clock."""
+    N = _Nodes(ng)
+    pos = ng.nodes.new("GeometryNodeInputPosition")
+    sep = ng.nodes.new("ShaderNodeSeparateXYZ")
+    ng.links.new(pos.outputs[0], sep.inputs[0])
+    x, y = sep.outputs["X"], sep.outputs["Y"]
+    clock = ng.nodes.new("GeometryNodeInputSceneTime")
+    t = N.add(N.mul(clock.outputs["Seconds"], speed), t0)
+    a = math.radians(12)
+    u = N.add(N.mul(y, math.cos(a)), N.mul(x, math.sin(a)),
+              N.mul(N.sin(N.add(N.mul(x, 0.11), N.mul(y, 0.02))), 2.2))
+    h = N.add(N.mul(N.sin(N.m("SUBTRACT", N.mul(u, 0.42), t)), 0.9),
+              N.mul(N.sin(N.add(N.mul(u, 0.9), N.mul(x, 0.15), 1.3, N.mul(t, -1.7))), 0.35),
+              N.mul(N.sin(N.add(N.mul(x, 0.21), N.mul(y, -0.13), N.mul(t, 0.5))), 0.25))
+    level = N.m("MINIMUM", N.m("MAXIMUM", N.m("ROUND", N.mul(N.m("SUBTRACT", h, 0.15), 2)), 0), 3)
+    return N, level
+
+
+def _animated_sea(coll, size, wave_time, speed):
+    """Brick sea driven by Geometry Nodes: smooth tiles in troughs, studded crest bricks
+    that rise and fall in rolling rows as the animation plays."""
+    y_end = 320 * size
+    bands = [(1, -6, 40, True), (2, 40, 120, True), (4, 120, 320, False)]
+
+    old = bpy.data.node_groups.get("BrickWaves")
+    if old:
+        bpy.data.node_groups.remove(old)
+    ng = bpy.data.node_groups.new("BrickWaves", "GeometryNodeTree")
+    ng.interface.new_socket(name="Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    ng.interface.new_socket(name="Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    gin, gout = ng.nodes.new("NodeGroupInput"), ng.nodes.new("NodeGroupOutput")
+    join = ng.nodes.new("GeometryNodeJoinGeometry")
+    ng.links.new(join.outputs[0], gout.inputs[0])
+    N, level = _wave_nodes(ng, speed, wave_time)
+    is_crest = N.m("GREATER_THAN", level, 0.5)
+    is_flat = N.m("LESS_THAN", level, 0.5)
+    lift = ng.nodes.new("ShaderNodeCombineXYZ")
+    ng.links.new(N.mul(level, 0.24), lift.inputs["Z"])
+
+    for bi, (cell, y0, y1, studs) in enumerate(bands):
+        y0 = y0 * size if y0 > 0 else y0
+        y1 = y1 * size
+        far = min(max((y0 + y1) / 2, 0) / y_end, 1.0) ** 1.4 * 0.85
+        half = (24 + y1 * 0.9) * max(size, 0.3)
+        # the two brick pieces this band uses (kept far below the sea, only instanced)
+        tile = Builder(off=(-cell / 2, -cell / 2, 0))
+        tile.box(0, 0, 0, cell, cell, PLATE, get_mat(_mix(SEA_LEVELS[0], HAZE, far), rough=0.12), False)
+        tile_ob = tile.finish(f"SeaTile{bi}", coll, loc=(0, 0, -500))
+        crest = Builder(off=(-cell / 2, -cell / 2, 0))
+        crest.box(0, 0, -1.2, cell, cell, 1.2 + PLATE, get_mat(_mix(SEA_LEVELS[2], HAZE, far), rough=0.12), studs, 8)
+        crest_ob = crest.finish(f"SeaCrest{bi}", coll, loc=(0, 0, -500))
+
+        grid = ng.nodes.new("GeometryNodeMeshGrid")
+        nx, ny = max(2, int(2 * half / cell)), max(2, int((y1 - y0) / cell))
+        grid.inputs["Size X"].default_value = (nx - 1) * cell
+        grid.inputs["Size Y"].default_value = (ny - 1) * cell
+        grid.inputs["Vertices X"].default_value = nx
+        grid.inputs["Vertices Y"].default_value = ny
+        move = ng.nodes.new("GeometryNodeTransform")
+        move.inputs["Translation"].default_value = (0, (y0 + y1) / 2, 0)
+        ng.links.new(grid.outputs[0], move.inputs[0])
+        setp = ng.nodes.new("GeometryNodeSetPosition")
+        ng.links.new(move.outputs[0], setp.inputs["Geometry"])
+        ng.links.new(lift.outputs[0], setp.inputs["Offset"])
+        for ob, sel in ((tile_ob, is_flat), (crest_ob, is_crest)):
+            info = ng.nodes.new("GeometryNodeObjectInfo")
+            info.inputs["Object"].default_value = ob
+            info.inputs["As Instance"].default_value = True
+            inst = ng.nodes.new("GeometryNodeInstanceOnPoints")
+            ng.links.new(setp.outputs[0], inst.inputs["Points"])
+            ng.links.new(sel, inst.inputs["Selection"])
+            ng.links.new(info.outputs["Geometry"], inst.inputs["Instance"])
+            ng.links.new(inst.outputs[0], join.inputs[0])
+
+    sea_ob = bpy.data.objects.new("Brick Sea", bpy.data.meshes.new("Brick Sea"))
+    coll.objects.link(sea_ob)
+    mod = sea_ob.modifiers.new("Brick Waves", "NODES")
+    mod.node_group = ng
+    return sea_ob, y_end
+
+
+def build_cinematic_sea(seed=5, wave_time=0.0, size=1.0, speed=1.2, seconds=10):
     """Cinematic brick ocean like Bailey's reference: programmed waves of real bricks
     (smooth tiles in the troughs, studded plates on the crests), round-brick clouds,
     a glowing brick sun, horizon haze, fisheye camera with depth of field.
-    size < 1 builds a smaller test version. Takes a few minutes at size 1."""
+    size < 1 builds a smaller test version. The waves are animated: press play
+    (Space) to watch them roll; speed sets how fast, seconds sets the clip length."""
     random.seed(seed)
     coll = collection("Brick Cinematic Sea", clear=True)
-    sea = Builder()
+    _animated_sea(coll, size, wave_time, speed)
+    y_end = 320 * size
 
     def mat(level, far):
         return get_mat(_mix(SEA_LEVELS[level], HAZE, far), rough=0.12)
-
-    # (cell size, y start, y end, studs on crests?) — bigger cells farther away
-    bands = [(1, -6, 40, True), (2, 40, 120, True), (4, 120, 320, False)]
-    y_end = 320 * size
-    for cell, y0, y1, studs in bands:
-        y0, y1 = y0 * size if y0 > 0 else y0, y1 * size
-        y = y0
-        while y < y1:
-            half = (24 + y * 0.9) * max(size, 0.3)
-            x = -half - (-half % cell)
-            far = min(max(y, 0) / y_end, 1.0) ** 1.4 * 0.85
-            while x < half:
-                hgt = wave_h(x + cell / 2, y + cell / 2, wave_time)
-                level = max(0, min(3, int(round((hgt - 0.15) * 2))))
-                if level == 0:
-                    sea.box(x, y, 0, cell, cell, PLATE, mat(0, far), False)
-                else:
-                    sea.box(x, y, 0, cell, cell, PLATE * (1 + level * 0.6), mat(level, far), studs, 8)
-                x += cell
-            y += cell
-    sea.finish("Brick Sea", coll)
 
     far_sea = Builder()
     far_sea.box(-2000, y_end, -0.1, 4000, 3000, PLATE, mat(0, 0.9), False)
@@ -827,10 +945,10 @@ def build_cinematic_sea(seed=5, wave_time=0.0, size=1.0):
         round_cloud(clouds, cx, cy, cz, s * max(size, 0.4), white, under)
     clouds.finish("Brick Clouds", coll)
 
-    sun_pos = Vector((55 * size + 10, 200 * size + 20, 34 * max(size, 0.3)))
+    sun_pos = Vector((50 * size + 10, 200 * size + 20, 62 * max(size, 0.3)))
     sun = Builder(off=(-3, -3, 0))
-    glow = get_mat((1.0, 0.62, 0.05, 1), emit=25.0)
-    rim = get_mat((1.0, 0.45, 0.02, 1), emit=10.0)
+    glow = get_mat((1.0, 0.55, 0.0, 1), emit=4.0)
+    rim = get_mat((1.0, 0.3, 0.0, 1), emit=2.5)
     sun.box(1, 1, 0, 4, 4, BRICK, glow)
     for x, y, w, d in [(2, 0, 2, 1), (2, 5, 2, 1), (0, 2, 1, 2), (5, 2, 1, 2)]:
         sun.box(x, y, 0, w, d, BRICK, rim)
@@ -850,7 +968,10 @@ def build_cinematic_sea(seed=5, wave_time=0.0, size=1.0):
     _sky_gradient(world, (0.9, 0.92, 0.95, 1), (0.06, 0.26, 0.85, 1), 1.3)
 
     _cinematic_camera(coll, (0, -5, 2.6), (6, 60, 14), focus=16)
-    setup_cinematic_render(bpy.context.scene)
+    scene = bpy.context.scene
+    setup_cinematic_render(scene)
+    scene.render.fps = 24
+    scene.frame_start, scene.frame_end = 1, int(seconds * 24)  # press play: the waves roll
     return coll
 
 

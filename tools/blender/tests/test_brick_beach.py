@@ -143,14 +143,30 @@ def test_cinematic_sea_builds_sea_clouds_sun_and_camera(bb):
     assert bpy.context.scene.camera is not None
 
 
+def _sea_instances():
+    dg = bpy.context.evaluated_depsgraph_get()
+    return [(i.object.original.name, round(i.matrix_world.translation.z, 3), round(i.matrix_world.translation.x, 1),
+             round(i.matrix_world.translation.y, 1)) for i in dg.object_instances if i.is_instance]
+
+
 def test_cinematic_sea_has_smooth_tiles_and_studded_crests(bb):
-    coll = bb.build_cinematic_sea(size=0.15)
-    sea = coll.objects["Brick Sea"]
-    face_counts = [len(p.vertices) for p in sea.data.polygons]
-    assert sea.data.polygons, "sea should have geometry"
-    # studs are 8-sided cylinders: their caps have 8 vertices
-    assert face_counts.count(8) > 0, "crest cells need studs"
-    assert len(sea.data.polygons) > face_counts.count(8) * 10, "most of the sea is smooth tiles"
+    bb.build_cinematic_sea(size=0.15)
+    names = [n for n, *_ in _sea_instances()]
+    tiles = sum(n.startswith("SeaTile") for n in names)
+    crests = sum(n.startswith("SeaCrest") for n in names)
+    assert crests > 0, "crest bricks with studs should appear on the waves"
+    assert tiles > crests, "most of the sea is smooth tiles"
+
+
+def test_waves_move_when_the_animation_plays(bb):
+    bb.build_cinematic_sea(size=0.15)
+    scene = bpy.context.scene
+    scene.frame_set(1)
+    first = sorted(_sea_instances())
+    scene.frame_set(40)
+    later = sorted(_sea_instances())
+    assert first != later, "the wave crests should move between frames"
+    assert scene.frame_end > scene.frame_start
 
 
 def test_wave_time_moves_the_waves(bb):
