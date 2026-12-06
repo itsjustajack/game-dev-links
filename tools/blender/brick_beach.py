@@ -44,7 +44,20 @@ COL = {
 SKINS = [(1.0, 0.75, 0.05, 1), (0.85, 0.55, 0.38, 1), (0.45, 0.25, 0.12, 1), (0.95, 0.7, 0.55, 1)]
 
 
+def _rgba(color):
+    """Validate a color: 3 or 4 numbers from 0 to 1. Returns a 4-tuple."""
+    try:
+        vals = tuple(float(v) for v in color)
+    except (TypeError, ValueError):
+        raise ValueError(f"color must be 3 or 4 numbers from 0 to 1, got {color!r}") from None
+    if isinstance(color, str) or len(vals) not in (3, 4) or not all(0.0 <= v <= 1.0 for v in vals):
+        raise ValueError(f"color must be 3 or 4 numbers from 0 to 1, got {color!r}")
+    return vals if len(vals) == 4 else vals + (1.0,)
+
+
 def get_mat(rgba, emit=0.0):
+    """Shiny brick-plastic material for a color (3 or 4 values, 0-1). Same color -> same material."""
+    rgba = _rgba(rgba)
     name = "Brick_%02x%02x%02x%s" % (int(rgba[0] * 255), int(rgba[1] * 255), int(rgba[2] * 255), "_glow" if emit else "")
     m = bpy.data.materials.get(name)
     if m:
@@ -132,9 +145,15 @@ def collection(name, clear=False):
 # ---------------------------------------------------------------- character
 HATS = [("NONE", "Hair only", ""), ("CAP", "Cap", ""), ("TOP", "Top hat", ""),
         ("CROWN", "Crown", ""), ("BUCKET", "Sun hat", "")]
+HAT_IDS = tuple(h[0] for h in HATS)
 
 
-def build_character(name, loc, skin, shirt, pants, hair, hat="CAP", hat_col=COL["red"], coll=None):
+def build_character(name, loc=(0, 0, 0), skin=SKINS[0], shirt=COL["teal"], pants=COL["blue"],
+                    hair=COL["brown"], hat="CAP", hat_col=COL["red"], coll=None):
+    """Build one brick character facing -Y with its feet at loc. Returns the object.
+    hat: one of NONE, CAP, TOP, CROWN, BUCKET. Colors: 3 or 4 numbers from 0 to 1."""
+    if hat not in HAT_IDS:
+        raise ValueError(f"hat must be one of {', '.join(HAT_IDS)}, got {hat!r}")
     coll = coll or collection("Brick Characters")
     S, SH, P, H, HC, K = (get_mat(c) for c in (skin, shirt, pants, hair, hat_col, COL["black"]))
     b = Builder(off=(-2, -1, 0))  # centered, faces -Y (front)
@@ -292,6 +311,7 @@ def build_beach(seed=7):
     if bg:
         bg.inputs[0].default_value = (0.04, 0.2, 0.85, 1)
         bg.inputs[1].default_value = 1.0
+    return coll
 
 
 # ---------------------------------------------------------------- jungle island
@@ -421,6 +441,7 @@ def build_island(seed=3):
     if bg:
         bg.inputs[0].default_value = (1.0, 0.82, 0.62, 1)
         bg.inputs[1].default_value = 0.6
+    return coll
 
 
 # ---------------------------------------------------------------- taxi street
@@ -615,6 +636,7 @@ def build_street(seed=1):
     if bg:
         bg.inputs[0].default_value = (1, 1, 1, 1)
         bg.inputs[1].default_value = 0.7
+    return coll
 
 
 # ---------------------------------------------------------------- UI

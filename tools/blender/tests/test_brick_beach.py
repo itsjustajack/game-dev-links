@@ -107,3 +107,29 @@ def test_rebuilding_street_replaces_old_objects(bb):
     bb.build_street()
     names = [o.name for o in bpy.data.collections["Brick Street"].objects]
     assert names.count("Street") == 1
+
+
+# ---- interface contract ----
+def test_unknown_hat_is_rejected_with_the_allowed_list(bb):
+    with pytest.raises(ValueError, match="CAP"):
+        bb.build_character("Oops", hat="tophat")
+
+
+def test_character_needs_only_a_name(bb):
+    ob = bb.build_character("Default Buddy")
+    assert tuple(ob.location) == (0, 0, 0)
+
+
+def test_three_value_colors_are_accepted(bb):
+    m = bb.get_mat((0.1, 0.2, 0.3))
+    assert tuple(m.diffuse_color) == pytest.approx((0.1, 0.2, 0.3, 1.0))
+
+
+@pytest.mark.parametrize("bad", [(1, 0), (0.5, 0.5, 2.0), "red", (0, 0, 0, 1, 1)])
+def test_bad_colors_are_rejected(bb, bad):
+    with pytest.raises(ValueError, match="color"):
+        bb.get_mat(bad)
+
+
+def test_scene_builders_return_their_collection(bb):
+    assert bb.build_street().name == "Brick Street"
