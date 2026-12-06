@@ -4,6 +4,7 @@ HOW TO USE
   1. Blender > Scripting tab > Open this file > Run Script.
   2. In the 3D view press N > "Bricks" tab.
      - Build Jungle Island: brick tropical island with jungle + seagulls.
+     - Build Taxi Street: brick road, yellow taxi, tree, bench, blue backdrop.
      - Build Beach: makes the brick ocean, sand, clouds, sun, palm tree,
        umbrella, sandcastle, 3 characters, camera and light.
      - Character Builder: pick colors + hat, then "Build Character"
@@ -72,7 +73,7 @@ class Builder:
         self.mats = []
         self.off = off
 
-    def box(self, x, y, z, sx, sy, sz, mat, studs=True):
+    def box(self, x, y, z, sx, sy, sz, mat, studs=True, seg=12):
         x, y, z = x + self.off[0], y + self.off[1], z + self.off[2]
         if mat not in self.mats:
             self.mats.append(mat)
@@ -83,9 +84,21 @@ class Builder:
             for i in range(int(round(sx))):
                 for j in range(int(round(sy))):
                     T = Matrix.Translation((x + i + 0.5, y + j + 0.5, z + sz + STUD_H / 2))
-                    verts += bmesh.ops.create_cone(self.bm, cap_ends=True, cap_tris=False, segments=12,
+                    verts += bmesh.ops.create_cone(self.bm, cap_ends=True, cap_tris=False, segments=seg,
                                                    radius1=STUD_R, radius2=STUD_R, depth=STUD_H, matrix=T)["verts"]
         for v in verts:
+            for f in v.link_faces:
+                f.material_index = mi
+
+    def cyl(self, x, y, z, r, depth, mat):
+        """Wheel-style cylinder lying along Y, starting at y."""
+        x, y, z = x + self.off[0], y + self.off[1], z + self.off[2]
+        if mat not in self.mats:
+            self.mats.append(mat)
+        mi = self.mats.index(mat)
+        T = Matrix.Translation((x, y + depth / 2, z)) @ Matrix.Rotation(math.pi / 2, 4, "X")
+        for v in bmesh.ops.create_cone(self.bm, cap_ends=True, cap_tris=False, segments=24,
+                                       radius1=r, radius2=r, depth=depth, matrix=T)["verts"]:
             for f in v.link_faces:
                 f.material_index = mi
 
@@ -324,93 +337,172 @@ def bush(b, x, y, z, leaf):
 
 
 def build_island(seed=3):
-    """Brick tropical island: hill of jungle, sloped beach, palms, rocks, foam, seagulls."""
+    """Brick tropical island modeled on Bailey's reference photo."""
     random.seed(seed)
     coll = collection("Brick Island", clear=True)
     M = {k: get_mat(v) for k, v in COL.items()}
-    greens = [get_mat(c) for c in [(0.01, 0.13, 0.02, 1), (0.02, 0.25, 0.04, 1), (0.06, 0.38, 0.04, 1),
-                                   (0.18, 0.5, 0.04, 1), (0.01, 0.2, 0.08, 1), (0.3, 0.6, 0.05, 1)]]
-    palm_leaves = [(get_mat((0.15, 0.5, 0.03, 1)), get_mat((0.3, 0.65, 0.06, 1))),
-                   (get_mat((0.05, 0.35, 0.04, 1)), get_mat((0.15, 0.5, 0.03, 1)))]
-    sea_cols = [get_mat((0.25, 0.65, 0.95, 1)), get_mat((0.06, 0.4, 0.9, 1)), M["water"], M["water_light"]]
-    floor = get_mat((0.02, 0.12, 0.03, 1))
-    sand_c = [get_mat((0.85, 0.75, 0.55, 1)), get_mat((0.78, 0.66, 0.45, 1)), get_mat((0.6, 0.5, 0.35, 1))]
-    rock = [get_mat((0.35, 0.35, 0.37, 1)), get_mat((0.55, 0.55, 0.55, 1))]
+    greens = [get_mat(c) for c in [(0.02, 0.2, 0.03, 1), (0.04, 0.32, 0.05, 1), (0.1, 0.45, 0.05, 1),
+                                   (0.22, 0.55, 0.05, 1), (0.02, 0.26, 0.1, 1), (0.35, 0.65, 0.08, 1)]]
+    palm_leaves = [(get_mat((0.25, 0.6, 0.05, 1)), get_mat((0.45, 0.75, 0.12, 1))),
+                   (get_mat((0.1, 0.45, 0.06, 1)), get_mat((0.25, 0.6, 0.05, 1)))]
+    turq, mid, deep = get_mat((0.2, 0.6, 0.9, 1)), get_mat((0.05, 0.35, 0.85, 1)), get_mat((0.02, 0.2, 0.7, 1))
+    foam = get_mat((0.95, 0.95, 0.95, 1))
+    floor = get_mat((0.03, 0.18, 0.03, 1))
+    sand_c = [get_mat((0.92, 0.85, 0.68, 1)), get_mat((0.88, 0.8, 0.62, 1))]
     trunk = M["trunk"]
 
-    def shape(x, y):  # < 1 means land; two blobs make the heart-like outline
-        a = ((x + 9) / 22) ** 2 + ((y - 2) / 14) ** 2
-        c = ((x - 14) / 16) ** 2 + ((y + 3) / 12) ** 2
-        return min(a, c) + 0.08 * math.sin(x * 0.7) * math.cos(y * 0.6)
+    def shape(x, y):  # < 1 means land; two lobes like the photo
+        a = ((x + 10) / 24) ** 2 + ((y - 3) / 15) ** 2
+        c = ((x - 16) / 17) ** 2 + ((y + 4) / 12) ** 2
+        return min(a, c) + 0.06 * math.sin(x * 0.7) * math.cos(y * 0.6)
 
     land, sea, trees = Builder(), Builder(), Builder()
-    for x in range(-48, 48):
-        for y in range(-34, 34):
+    for x in range(-62, 62):
+        for y in range(-46, 46):
             d = shape(x, y)
             if d < 1:
-                if d < 0.55:  # jungle floor rises into a hill
-                    h = 3 + int((0.55 - d) * 9)
-                    land.box(x, y, 0, 1, 1, h * PLATE, floor)
+                if d < 0.5:  # jungle floor rising to a low hill
+                    h = 3 + int((0.5 - d) * 6)
+                    land.box(x, y, 0, 1, 1, h * PLATE, floor, False)
                     z, r = h * PLATE, random.random()
-                    if r < 0.11:
+                    if d > 0.32 and r < 0.13:
+                        palm_tree(trees, x, y, z, random.randint(5, 9), trunk, random.choice(palm_leaves),
+                                  (int(math.copysign(1, x - 3)) if abs(x - 3) > 10 else 0, int(math.copysign(1, y))))
+                    elif r < 0.17:
                         round_tree(trees, x, y, z, trunk, random.choice(greens), random.choice(greens))
-                    elif r < 0.15:
+                    elif r < 0.22:
                         column_tree(trees, x, y, z, trunk, random.choice(greens))
-                    elif r < 0.28:
+                    elif r < 0.45:
                         bush(trees, x, y, z, random.choice(greens))
-                    elif r < 0.31 and d > 0.35:
-                        palm_tree(trees, x, y, z, random.randint(5, 9), trunk, random.choice(palm_leaves))
-                else:  # sand slopes down to the water
-                    h = 3 if d < 0.7 else 2 if d < 0.85 else 1
-                    land.box(x, y, 0, 1, 1, h * PLATE, sand_c[2] if d > 0.92 else random.choice(sand_c[:2]))
-                    if d < 0.78 and random.random() < 0.06:
-                        lean = (int(math.copysign(1, x - 2)) if abs(x - 2) > 8 else 0, int(math.copysign(1, y)))
-                        palm_tree(trees, x, y, h * PLATE, random.randint(5, 9), trunk, random.choice(palm_leaves), lean)
-                    elif random.random() < 0.015:
-                        trees.box(x, y, h * PLATE, 2, 1, BRICK, random.choice(rock))
-                        trees.box(x, y, h * PLATE + BRICK, 1, 1, PLATE * 2, random.choice(rock))
+                else:  # wide smooth pale beach, studs only at the outer edge
+                    h = 2 if d < 0.8 else 1
+                    land.box(x, y, 0, 1, 1, h * PLATE, random.choice(sand_c), d > 0.88)
+                    if d < 0.65 and random.random() < 0.04:
+                        palm_tree(trees, x, y, h * PLATE, random.randint(5, 8), trunk, random.choice(palm_leaves),
+                                  (int(math.copysign(1, x - 3)), int(math.copysign(1, y))))
             else:
-                m = sea_cols[0] if d < 1.25 else sea_cols[1] if d < 1.7 else sea_cols[3] if random.random() < 0.08 else sea_cols[2]
-                sea.box(x, y, 0, 1, 1, PLATE, m)
-                if d < 1.35 and random.random() < 0.3:
-                    sea.box(x, y, PLATE, random.choice((1, 2, 3)), 1, PLATE * 0.6, M["white"], False)
-                elif d < 1.2 and random.random() < 0.02:
-                    sea.box(x, y, PLATE, 1, 1, BRICK, random.choice(rock))
+                m = turq if d < 1.3 else mid if d < 1.9 else deep
+                sea.box(x, y, 0, 1, 1, PLATE, m, True, 8)
+                if d < 1.6 and random.random() < (0.3 if d < 1.2 else 0.08):
+                    L = random.choice((2, 3, 4))
+                    sea.box(x, y, PLATE, L, 1, PLATE * 0.7, foam, False)
+                    sea.box(x + 0.5, y + 0.2, PLATE * 1.7, L - 1, 0.6, PLATE * 0.4, foam, False)
     land.finish("Island", coll)
     sea.finish("Island Sea", coll)
     trees.finish("Jungle", coll)
 
-    far = Builder()  # flat sea to the horizon so the edge doesn't show
-    far.box(-400, -400, -0.05, 800, 800, PLATE, M["water"], False)
+    far = Builder()
+    far.box(-500, -500, -0.05, 1000, 1000, PLATE, mid, False)
     far.finish("Far Sea", coll)
 
     gulls = Builder()
-    gray = get_mat((0.4, 0.4, 0.42, 1))
-    for gx, gy, gz in [(-34, 16, 24), (-28, 22, 27), (6, 28, 30), (14, 24, 26), (26, 30, 29)]:
+    tan = get_mat((0.5, 0.35, 0.2, 1))
+    for gx, gy, gz in [(-40, 20, 26), (-30, 24, 28), (8, 30, 32), (20, 28, 30)]:
         gulls.box(gx, gy, gz, 1, 2, PLATE, M["white"], False)
-        gulls.box(gx - 1.5, gy + 0.5, gz + 0.2, 1.5, 1, PLATE * 0.5, M["white"], False)
-        gulls.box(gx + 1, gy + 0.5, gz + 0.2, 1.5, 1, PLATE * 0.5, M["white"], False)
-        gulls.box(gx - 2.5, gy + 0.5, gz + 0.5, 1, 1, PLATE * 0.5, gray, False)
-        gulls.box(gx + 2.5, gy + 0.5, gz + 0.5, 1, 1, PLATE * 0.5, gray, False)
+        gulls.box(gx - 2, gy + 0.5, gz + 0.3, 2, 1, PLATE * 0.4, tan, False)
+        gulls.box(gx + 1, gy + 0.5, gz + 0.3, 2, 1, PLATE * 0.4, tan, False)
     gulls.finish("Seagulls", coll)
 
     cam = bpy.data.objects.new("IslandCam", bpy.data.cameras.new("IslandCam"))
-    cam.data.lens = 38
-    cam.location = (-4, -82, 44)
-    cam.rotation_euler = (Vector((3, 2, 2)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam.data.lens = 30
+    cam.location = (2, -66, 46)
+    cam.rotation_euler = (Vector((3, 4, 0)) - cam.location).to_track_quat("-Z", "Y").to_euler()
     coll.objects.link(cam)
     bpy.context.scene.camera = cam
     light = bpy.data.objects.new("IslandSun", bpy.data.lights.new("IslandSun", "SUN"))
-    light.data.energy, light.data.color, light.data.angle = 2.2, (1.0, 0.85, 0.65), math.radians(3)
-    light.rotation_euler = (math.radians(60), 0, math.radians(160))
+    light.data.energy, light.data.color, light.data.angle = 3.0, (1.0, 0.85, 0.65), math.radians(4)
+    light.rotation_euler = (math.radians(-55), 0, math.radians(-15))  # low warm sun behind the island
     coll.objects.link(light)
     world = bpy.context.scene.world or bpy.data.worlds.new("World")
     bpy.context.scene.world = world
     world.use_nodes = True
     bg = world.node_tree.nodes.get("Background")
     if bg:
-        bg.inputs[0].default_value = (0.85, 0.72, 0.58, 1)
-        bg.inputs[1].default_value = 0.45
+        bg.inputs[0].default_value = (1.0, 0.82, 0.62, 1)
+        bg.inputs[1].default_value = 0.6
+
+
+# ---------------------------------------------------------------- taxi street
+def build_taxi(b, x, y, z, M):
+    yel, blk, glass, gray = get_mat((1.0, 0.7, 0.02, 1)), M["black"], get_mat((0.05, 0.08, 0.1, 1)), get_mat((0.5, 0.5, 0.52, 1))
+    b.box(x, y, z + 0.6, 10, 4, PLATE, blk, False)                 # chassis
+    b.box(x, y, z + 1.0, 10, 4, BRICK, yel, False)                 # body
+    b.box(x - 0.3, y + 0.5, z + 1.1, 0.3, 3, 0.6, gray, False)     # front bumper
+    b.box(x + 10, y + 0.5, z + 1.1, 0.3, 3, 0.6, gray, False)      # rear bumper
+    b.box(x, y - 0.05, z + 1.6, 10, 0.1, 0.25, blk, False)         # side stripes
+    b.box(x, y + 3.95, z + 1.6, 10, 0.1, 0.25, blk, False)
+    b.box(x, y, z + 2.2, 2, 4, PLATE, yel)                         # hood studs
+    b.box(x + 2, y + 0.2, z + 2.2, 5, 3.6, BRICK, glass, False)    # windows
+    b.box(x + 7, y, z + 2.2, 3, 4, PLATE, yel)                     # trunk lid
+    b.box(x + 2, y, z + 3.4, 5, 4, PLATE, yel, False)              # roof
+    b.box(x + 4, y + 1, z + 3.8, 1, 2, BRICK * 0.8, M["white"], False)  # TAXI sign
+    for i in range(4):
+        b.box(x + 3.95, y + 1.1 + i * 0.45, z + 4.3 if i % 2 else z + 4.0, 0.1, 0.4, 0.3, blk, False)
+    for wx in (x + 1.8, x + 8.2):
+        for wy in (y - 0.2, y + 3.4):
+            b.cyl(wx, wy, z + 0.9, 0.9, 0.8, blk)
+            b.cyl(wx, wy + (-0.05 if wy < y else 0.45), z + 0.9, 0.45, 0.4, gray)
+
+
+def build_street(seed=1):
+    """Brick city street with a yellow taxi, like a brick stop-motion set."""
+    random.seed(seed)
+    coll = collection("Brick Street", clear=True)
+    M = {k: get_mat(v) for k, v in COL.items()}
+    road, lgray, grass = get_mat((0.35, 0.35, 0.37, 1)), get_mat((0.6, 0.6, 0.62, 1)), get_mat((0.05, 0.5, 0.08, 1))
+    base_blue = get_mat((0.02, 0.12, 0.55, 1))
+    b = Builder()
+    b.box(-30, -10, 0, 60, 16, PLATE, road, False)                     # road
+    for dx in range(-30, 30, 8):
+        b.box(dx, -2.2, PLATE, 4, 0.4, 0.05, M["white"], False)        # lane dashes
+        b.box(dx, 4.8, PLATE, 4, 0.4, 0.05, M["white"], False)
+    b.box(-30, 6, 0, 60, 3, PLATE * 2, lgray)                         # sidewalk
+    b.box(-4, 9, 0, 24, 5, PLATE * 2, grass)                          # grass strip
+    b.box(-30, 9, 0, 26, 5, PLATE * 2, lgray)
+    for fx in range(-30, -17):                                        # fence
+        b.box(fx, 9.2, PLATE * 2, 1, 0.3, BRICK * 1.2, M["black"], False)
+    b.box(-30, 9.2, PLATE * 2 + BRICK, 13, 0.3, 0.2, M["black"], False)
+    tx = -14                                                          # tree
+    b.box(tx, 10, PLATE * 2, 2, 2, BRICK * 5, M["brown"], False)
+    for i, s in enumerate((9, 7, 5)):
+        o = (s - 2) // 2
+        b.box(tx - o, 10 - o, PLATE * 2 + BRICK * (5 + i), s, s, PLATE * 2, M["green"] if i % 2 == 0 else M["leaf"])
+    bench = get_mat((0.45, 0.15, 0.06, 1))                            # bench
+    b.box(-11, 9.5, PLATE * 2, 1, 2, BRICK, lgray, False)
+    b.box(-6, 9.5, PLATE * 2, 1, 2, BRICK, lgray, False)
+    b.box(-11, 9.5, PLATE * 2 + BRICK, 6, 2, BRICK * 0.6, bench)
+    b.box(-11, 11.2, PLATE * 2 + BRICK, 6, 0.6, BRICK * 1.6, bench)
+    for _ in range(14):                                               # grass tuft
+        b.box(-3 + random.random(), 10.5 + random.random(), PLATE * 2, 0.25, 0.25, random.uniform(1.5, 3), M["leaf"], False)
+    red = M["red"]                                                    # building corner
+    b.box(20, 6, 0, 10, 8, BRICK * 10, red, False)
+    b.box(20, 5.8, 0, 10, 0.3, BRICK * 2, lgray, False)
+    for i in range(5):
+        b.box(19 - i * 0.6, 6, BRICK * 10 + i * PLATE, 11 + i * 0.6, 8, PLATE, M["blue"], False)
+    build_taxi(b, -6, -7, PLATE, M)
+    b.finish("Street", coll)
+
+    wall = Builder()                                                  # blue baseplate backdrop
+    wall.box(-30, 0, 0, 60, 26, PLATE, base_blue)
+    wall.finish("Backdrop", coll, loc=(0, 14.4, 0), rot=(math.pi / 2, 0, 0))
+
+    cam = bpy.data.objects.new("StreetCam", bpy.data.cameras.new("StreetCam"))
+    cam.data.lens = 35
+    cam.location = (0, -34, 6)
+    cam.rotation_euler = (Vector((0, 6, 4)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    coll.objects.link(cam)
+    bpy.context.scene.camera = cam
+    light = bpy.data.objects.new("StreetLight", bpy.data.lights.new("StreetLight", "SUN"))
+    light.data.energy = 3
+    light.rotation_euler = (math.radians(35), 0, math.radians(20))
+    coll.objects.link(light)
+    world = bpy.context.scene.world or bpy.data.worlds.new("World")
+    bpy.context.scene.world = world
+    world.use_nodes = True
+    bg = world.node_tree.nodes.get("Background")
+    if bg:
+        bg.inputs[0].default_value = (0.8, 0.8, 0.8, 1)
+        bg.inputs[1].default_value = 0.6
 
 
 # ---------------------------------------------------------------- UI
@@ -475,6 +567,16 @@ class BRICK_OT_island(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class BRICK_OT_street(bpy.types.Operator):
+    bl_idname = "brick.street"
+    bl_label = "Build Taxi Street"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        build_street()
+        return {"FINISHED"}
+
+
 class BRICK_PT_panel(bpy.types.Panel):
     bl_label = "Brick Builder"
     bl_space_type = "VIEW_3D"
@@ -485,6 +587,7 @@ class BRICK_PT_panel(bpy.types.Panel):
         lay, p = self.layout, context.scene.brick_char
         lay.operator("brick.beach", icon="WORLD")
         lay.operator("brick.island", icon="OUTLINER_OB_FORCE_FIELD")
+        lay.operator("brick.street", icon="AUTO")
         box = lay.box()
         box.label(text="Character Builder")
         for prop in ("name", "skin", "shirt", "pants", "hair", "hat", "hat_color"):
@@ -493,7 +596,7 @@ class BRICK_PT_panel(bpy.types.Panel):
         box.operator("brick.random_character", icon="FILE_REFRESH")
 
 
-CLASSES = (BrickCharProps, BRICK_OT_character, BRICK_OT_random, BRICK_OT_beach, BRICK_OT_island, BRICK_PT_panel)
+CLASSES = (BrickCharProps, BRICK_OT_character, BRICK_OT_random, BRICK_OT_beach, BRICK_OT_island, BRICK_OT_street, BRICK_PT_panel)
 
 
 def register():
@@ -518,3 +621,5 @@ if __name__ == "__main__":
         build_beach()
     if "--island" in sys.argv:
         build_island()
+    if "--street" in sys.argv:
+        build_street()
