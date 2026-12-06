@@ -185,7 +185,7 @@ function placeCrates() {
 // ---- the ship (Blender brick model) + its dinghy
 const ship = new THREE.Group(), dinghy = new THREE.Group(); scene.add(ship, dinghy);
 const st = {x: 0, z: 0, yaw: 0, speed: 0, pitch: 0, roll: 0, dx: -30, dz: 18, dyaw: 0};
-new GLTFLoader().load('research_ship.glb', g => {
+const onShip = g => {
   const top = g.scene.children.slice();
   for (const o of top) {
     o.position.set(0, 0, 0);
@@ -194,9 +194,20 @@ new GLTFLoader().load('research_ship.glb', g => {
     (/dinghy/i.test(o.name) ? dinghy : ship).add(o);
   }
   $('ld').textContent = 'Ready'; $('barI').style.width = '100%'; $('go').disabled = false; $('go').focus();
-}, e => { if (e.total) { $('barI').style.width = (100 * e.loaded / e.total).toFixed(0) + '%';
-  $('ld').textContent = `Loading the ship… ${(e.loaded / 1e6).toFixed(1)} of ${(e.total / 1e6).toFixed(1)} MB`; } },
-  () => { $('ld').textContent = 'The ship model could not load. Reload the page to try again.'; });
+};
+const shipFail = () => { $('ld').textContent = 'The ship model could not load. Reload the page to try again.'; };
+(async () => {  // ship_model.js holds the .glb as base64; stream it so the bar shows real progress
+  try {
+    const r = await fetch('ship_model.js'), total = +r.headers.get('Content-Length') || 0, rd = r.body.getReader(), parts = [];
+    let got = 0;
+    for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length;
+      $('barI').style.width = total ? (100 * got / total).toFixed(0) + '%' : '50%';
+      $('ld').textContent = `Loading the ship… ${(got / 1e6).toFixed(1)}${total ? ' of ' + (total / 1e6).toFixed(1) : ''} MB`; }
+    const txt = await new Blob(parts).text(), b64 = txt.slice(txt.indexOf('"') + 1, txt.lastIndexOf('"'));
+    const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    new GLTFLoader().parse(bin.buffer, '', onShip, shipFail);
+  } catch (e) { shipFail(); }
+})();
 
 // ---- controls
 const keys = {fwd: 0, back: 0, left: 0, right: 0};
