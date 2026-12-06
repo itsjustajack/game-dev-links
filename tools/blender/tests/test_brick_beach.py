@@ -133,3 +133,32 @@ def test_bad_colors_are_rejected(bb, bad):
 
 def test_scene_builders_return_their_collection(bb):
     assert bb.build_street().name == "Brick Street"
+
+
+# ---- cinematic sea ----
+def test_cinematic_sea_builds_sea_clouds_sun_and_camera(bb):
+    coll = bb.build_cinematic_sea(size=0.15)
+    names = {o.name for o in coll.objects}
+    assert {"Brick Sea", "Brick Clouds", "Brick Sun"} <= names
+    assert bpy.context.scene.camera is not None
+
+
+def test_cinematic_sea_has_smooth_tiles_and_studded_crests(bb):
+    coll = bb.build_cinematic_sea(size=0.15)
+    sea = coll.objects["Brick Sea"]
+    face_counts = [len(p.vertices) for p in sea.data.polygons]
+    assert sea.data.polygons, "sea should have geometry"
+    # studs are 8-sided cylinders: their caps have 8 vertices
+    assert face_counts.count(8) > 0, "crest cells need studs"
+    assert len(sea.data.polygons) > face_counts.count(8) * 10, "most of the sea is smooth tiles"
+
+
+def test_wave_time_moves_the_waves(bb):
+    a = [bb.wave_h(x, y, 0.0) for x in range(5) for y in range(5)]
+    b = [bb.wave_h(x, y, 1.0) for x in range(5) for y in range(5)]
+    assert a != b
+
+
+def test_material_roughness_can_be_set(bb):
+    m = bb.get_mat((0.1, 0.2, 0.7), rough=0.12)
+    assert m.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value == pytest.approx(0.12)

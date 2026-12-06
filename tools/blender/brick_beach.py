@@ -6,6 +6,7 @@ HOW TO USE
      - Build Jungle Island: brick tropical island with jungle + seagulls.
      - Build Taxi Street: brick road, yellow taxi, tree, bench, blue backdrop.
      - Build Taxi Asset: just the taxi at the center, ready to export for games.
+     - Build Cinematic Sea: brick waves, round-brick clouds, glowing sun, fisheye camera.
      - Build Beach: makes the brick ocean, sand, clouds, sun, palm tree,
        umbrella, sandcastle, 3 characters, camera and light.
      - Character Builder: pick colors + hat, then "Build Character"
@@ -55,10 +56,12 @@ def _rgba(color):
     return vals if len(vals) == 4 else vals + (1.0,)
 
 
-def get_mat(rgba, emit=0.0):
-    """Shiny brick-plastic material for a color (3 or 4 values, 0-1). Same color -> same material."""
+def get_mat(rgba, emit=0.0, rough=0.25):
+    """Shiny brick-plastic material for a color (3 or 4 values, 0-1). Same color -> same material.
+    rough: 0 = mirror-glossy, 1 = matte."""
     rgba = _rgba(rgba)
-    name = "Brick_%02x%02x%02x%s" % (int(rgba[0] * 255), int(rgba[1] * 255), int(rgba[2] * 255), "_glow" if emit else "")
+    name = "Brick_%02x%02x%02x%s%s" % (int(rgba[0] * 255), int(rgba[1] * 255), int(rgba[2] * 255),
+                                       "_glow" if emit else "", "" if rough == 0.25 else "_r%02d" % int(rough * 100))
     m = bpy.data.materials.get(name)
     if m:
         return m
@@ -68,7 +71,7 @@ def get_mat(rgba, emit=0.0):
     bsdf = m.node_tree.nodes.get("Principled BSDF")
     if bsdf:
         bsdf.inputs["Base Color"].default_value = rgba
-        bsdf.inputs["Roughness"].default_value = 0.25
+        bsdf.inputs["Roughness"].default_value = rough
         if emit:
             for key in ("Emission Color", "Emission"):
                 if key in bsdf.inputs:
@@ -115,6 +118,25 @@ class Builder:
                                        radius1=r, radius2=r, depth=depth, matrix=T)["verts"]:
             for f in v.link_faces:
                 f.material_index = mi
+
+    def _tag(self, verts, mat):
+        if mat not in self.mats:
+            self.mats.append(mat)
+        mi = self.mats.index(mat)
+        for v in verts:
+            for f in v.link_faces:
+                f.material_index = mi
+
+    def vcyl(self, x, y, z, r, h, mat, seg=20):
+        """Upright round brick/plate centered on (x, y), bottom at z."""
+        T = Matrix.Translation((x + self.off[0], y + self.off[1], z + self.off[2] + h / 2))
+        self._tag(bmesh.ops.create_cone(self.bm, cap_ends=True, cap_tris=False, segments=seg,
+                                        radius1=r, radius2=r, depth=h, matrix=T)["verts"], mat)
+
+    def dome(self, x, y, z, r, h, mat):
+        """Rounded dome top of radius r and height h, sitting on z."""
+        T = Matrix.Translation((x + self.off[0], y + self.off[1], z + self.off[2])) @ Matrix.Diagonal((r, r, h, 1))
+        self._tag(bmesh.ops.create_uvsphere(self.bm, u_segments=20, v_segments=10, radius=1.0, matrix=T)["verts"], mat)
 
     def finish(self, name, coll, loc=(0, 0, 0), rot=(0, 0, 0)):
         me = bpy.data.meshes.new(name)
@@ -639,6 +661,178 @@ def build_street(seed=1):
     return coll
 
 
+# ---------------------------------------------------------------- cinematic sea
+def wave_h(x, y, t=0.0):
+    """Programmed brick waves: a long diagonal swell plus two smaller cross-waves.
+    Returns roughly -1.5 .. 1.5. Change t to move the waves (for animation)."""
+    a = math.radians(12)
+    u = y * math.cos(a) + x * math.sin(a)
+    return (0.9 * math.sin(u * 0.42 - t)
+            + 0.35 * math.sin(u * 0.9 + x * 0.15 + 1.3 - 1.7 * t)
+            + 0.25 * math.sin(x * 0.21 - y * 0.13 + 0.5 * t))
+
+
+def _mix(c1, c2, f):
+    return tuple(a + (b - a) * f for a, b in zip(c1, c2))
+
+
+SEA_LEVELS = [(0.02, 0.16, 0.6, 1), (0.03, 0.24, 0.72, 1), (0.06, 0.32, 0.8, 1), (0.12, 0.42, 0.88, 1)]
+HAZE = (0.6, 0.7, 0.88, 1)
+
+
+def round_cloud(b, cx, cy, cz, s, white, under):
+    """Puffy cloud built from round bricks: blue-gray round plate under, white round brick, white dome."""
+    for i in range(int(4 + s * 2)):
+        ang = random.uniform(0, math.tau)
+        rr = random.uniform(0, 1) ** 0.7
+        px, py = cx + math.cos(ang) * rr * s * 2.4, cy + math.sin(ang) * rr * s * 0.9
+        r = s * random.uniform(0.55, 0.9) * (1.2 - rr * 0.5)
+        tall = BRICK * (1 + (rr < 0.4) + (rr < 0.2))
+        b.vcyl(px, py, cz, r * 1.05, PLATE, under)
+        b.vcyl(px, py, cz + PLATE, r, tall, white)
+        b.dome(px, py, cz + PLATE + tall, r * 0.92, r * 0.55, white)
+
+
+def _sky_gradient(world, horizon, zenith, strength=1.0):
+    world.use_nodes = True
+    nt = world.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    tc, sep = nt.nodes.new("ShaderNodeTexCoord"), nt.nodes.new("ShaderNodeSeparateXYZ")
+    ramp, bg = nt.nodes.new("ShaderNodeValToRGB"), nt.nodes.new("ShaderNodeBackground")
+    out = nt.nodes.new("ShaderNodeOutputWorld")
+    nt.links.new(tc.outputs["Generated"], sep.inputs[0])
+    nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bg.inputs["Color"])
+    nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
+    e = ramp.color_ramp.elements
+    e[0].position, e[0].color = 0.0, horizon
+    e[1].position, e[1].color = 0.45, zenith
+    bg.inputs["Strength"].default_value = strength
+
+
+def _cinematic_camera(coll, loc, target, focus):
+    cam = bpy.data.objects.new("CinemaCam", bpy.data.cameras.new("CinemaCam"))
+    cam.location = loc
+    cam.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    cd = cam.data
+    try:  # curved wide fisheye horizon like the reference
+        cd.type = "PANO"
+        holder = cd if hasattr(cd, "panorama_type") else cd.cycles
+        holder.panorama_type = "FISHEYE_EQUISOLID"
+        holder.fisheye_lens = 18
+        holder.fisheye_fov = math.radians(180)
+    except (AttributeError, TypeError):
+        cd.type = "PERSP"
+        cd.lens = 16
+    cd.dof.use_dof = True
+    cd.dof.focus_distance = focus
+    cd.dof.aperture_fstop = 4.0
+    cd.clip_end = 2000
+    coll.objects.link(cam)
+    bpy.context.scene.camera = cam
+    return cam
+
+
+def setup_cinematic_render(scene, samples=96):
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = samples
+    try:
+        scene.cycles.use_denoising = True
+    except AttributeError:
+        pass
+    scene.render.resolution_x, scene.render.resolution_y = 1920, 1080
+    vs = scene.view_settings
+    try:
+        vs.view_transform = "AgX"
+        looks = [i.identifier for i in vs.bl_rna.properties["look"].enum_items]
+        for want in ("AgX - Medium High Contrast", "Medium High Contrast"):
+            if want in looks:
+                vs.look = want
+                break
+    except TypeError:
+        pass
+
+
+def build_cinematic_sea(seed=5, wave_time=0.0, size=1.0):
+    """Cinematic brick ocean like Bailey's reference: programmed waves of real bricks
+    (smooth tiles in the troughs, studded plates on the crests), round-brick clouds,
+    a glowing brick sun, horizon haze, fisheye camera with depth of field.
+    size < 1 builds a smaller test version. Takes a few minutes at size 1."""
+    random.seed(seed)
+    coll = collection("Brick Cinematic Sea", clear=True)
+    sea = Builder()
+
+    def mat(level, far):
+        return get_mat(_mix(SEA_LEVELS[level], HAZE, far), rough=0.12)
+
+    # (cell size, y start, y end, studs on crests?) — bigger cells farther away
+    bands = [(1, -6, 40, True), (2, 40, 120, True), (4, 120, 320, False)]
+    y_end = 320 * size
+    for cell, y0, y1, studs in bands:
+        y0, y1 = y0 * size if y0 > 0 else y0, y1 * size
+        y = y0
+        while y < y1:
+            half = (24 + y * 0.9) * max(size, 0.3)
+            x = -half - (-half % cell)
+            far = min(max(y, 0) / y_end, 1.0) ** 1.4 * 0.85
+            while x < half:
+                hgt = wave_h(x + cell / 2, y + cell / 2, wave_time)
+                level = max(0, min(3, int(round((hgt - 0.35) * 2))))
+                if level == 0:
+                    sea.box(x, y, 0, cell, cell, PLATE, mat(0, far), False)
+                else:
+                    sea.box(x, y, 0, cell, cell, PLATE * (1 + level * 0.6), mat(level, far), studs, 8)
+                x += cell
+            y += cell
+    sea.finish("Brick Sea", coll)
+
+    far_sea = Builder()
+    far_sea.box(-2000, y_end, -0.1, 4000, 3000, PLATE, mat(0, 0.9), False)
+    far_sea.finish("Far Sea", coll)
+
+    clouds = Builder()
+    white = get_mat((0.92, 0.93, 0.95, 1), rough=0.35)
+    under = get_mat((0.55, 0.62, 0.75, 1), rough=0.35)
+    n = max(4, int(26 * size))
+    for i in range(n):
+        if i < n // 2:  # low cloud bank along the horizon
+            cy = random.uniform(140, 230) * size + 20
+            cx = random.uniform(-0.9, 0.9) * cy
+            cz = random.uniform(10, 16) * max(size, 0.3)
+            s = random.uniform(3.5, 6)
+        else:           # bigger clouds higher up
+            cy = random.uniform(40, 140) * size + 20
+            cx = random.uniform(-1.0, 1.0) * cy
+            cz = random.uniform(16, 34) * max(size, 0.3)
+            s = random.uniform(2.5, 5)
+        round_cloud(clouds, cx, cy, cz, s * max(size, 0.4), white, under)
+    clouds.finish("Brick Clouds", coll)
+
+    sun_pos = Vector((70 * size + 10, 260 * size + 20, 40 * max(size, 0.3)))
+    sun = Builder(off=(-3, -3, 0))
+    glow = get_mat((1.0, 0.62, 0.05, 1), emit=25.0)
+    rim = get_mat((1.0, 0.45, 0.02, 1), emit=10.0)
+    sun.box(1, 1, 0, 4, 4, BRICK, glow)
+    for x, y, w, d in [(2, 0, 2, 1), (2, 5, 2, 1), (0, 2, 1, 2), (5, 2, 1, 2)]:
+        sun.box(x, y, 0, w, d, BRICK, rim)
+    sun_ob = sun.finish("Brick Sun", coll, loc=sun_pos, rot=(math.pi / 2, 0, 0))
+    sun_ob.scale = (2.2, 2.2, 2.2)
+
+    light = bpy.data.objects.new("CinemaSunLight", bpy.data.lights.new("CinemaSunLight", "SUN"))
+    light.data.energy, light.data.color, light.data.angle = 4.0, (1.0, 0.9, 0.75), math.radians(1.5)
+    light.rotation_euler = (Vector((0, 0, 0)) - sun_pos).to_track_quat("-Z", "Y").to_euler()
+    coll.objects.link(light)
+
+    world = bpy.context.scene.world or bpy.data.worlds.new("World")
+    bpy.context.scene.world = world
+    _sky_gradient(world, (0.95, 0.93, 0.9, 1), (0.16, 0.36, 0.85, 1), 1.0)
+
+    _cinematic_camera(coll, (0, -5, 2.4), (6, 60, 9), focus=16)
+    setup_cinematic_render(bpy.context.scene)
+    return coll
+
+
 # ---------------------------------------------------------------- UI
 def _col(default):
     return bpy.props.FloatVectorProperty(subtype="COLOR", size=4, min=0, max=1, default=default)
@@ -721,6 +915,17 @@ class BRICK_OT_taxi(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class BRICK_OT_cinematic_sea(bpy.types.Operator):
+    bl_idname = "brick.cinematic_sea"
+    bl_label = "Build Cinematic Sea"
+    bl_options = {"REGISTER", "UNDO"}
+    wave_time: bpy.props.FloatProperty(name="Wave time", default=0.0)
+
+    def execute(self, context):
+        build_cinematic_sea(wave_time=self.wave_time)
+        return {"FINISHED"}
+
+
 class BRICK_PT_panel(bpy.types.Panel):
     bl_label = "Brick Builder"
     bl_space_type = "VIEW_3D"
@@ -733,6 +938,7 @@ class BRICK_PT_panel(bpy.types.Panel):
         lay.operator("brick.island", icon="OUTLINER_OB_FORCE_FIELD")
         lay.operator("brick.street", icon="AUTO")
         lay.operator("brick.taxi", icon="AUTO")
+        lay.operator("brick.cinematic_sea", icon="CAMERA_DATA")
         box = lay.box()
         box.label(text="Character Builder")
         for prop in ("name", "skin", "shirt", "pants", "hair", "hat", "hat_color"):
@@ -741,7 +947,7 @@ class BRICK_PT_panel(bpy.types.Panel):
         box.operator("brick.random_character", icon="FILE_REFRESH")
 
 
-CLASSES = (BrickCharProps, BRICK_OT_character, BRICK_OT_random, BRICK_OT_beach, BRICK_OT_island, BRICK_OT_street, BRICK_OT_taxi, BRICK_PT_panel)
+CLASSES = (BrickCharProps, BRICK_OT_character, BRICK_OT_random, BRICK_OT_beach, BRICK_OT_island, BRICK_OT_street, BRICK_OT_taxi, BRICK_OT_cinematic_sea, BRICK_PT_panel)
 
 
 def register():
@@ -766,5 +972,7 @@ if __name__ == "__main__":
         build_beach()
     if "--island" in sys.argv:
         build_island()
+    if "--sea" in sys.argv:
+        build_cinematic_sea()
     if "--street" in sys.argv:
         build_street()
