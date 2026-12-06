@@ -728,7 +728,7 @@ def tiny_fig(b, x, y, z, shirt, hat=None):
 SHIP_LEN = 44  # bow tip x of build_research_ship
 
 
-def build_research_ship(b, x, y, z, M):
+def build_research_ship(b, x, y, z, M, crew=True):
     """Brick research vessel like Bailey's underwater-diorama photo.
     Navy hull with a raked, rising bow and yellow stripe; white two-level cabin with window rows,
     dark-red band, framed bridge windows, black roof, radar dome + mast, orange life rings;
@@ -837,7 +837,7 @@ def build_research_ship(b, x, y, z, M):
         b.beam((hx - 0.2 - c, hy - s, zh + 3.12), (hx - 0.2 + c, hy + s, zh + 3.12), 0.4, 0.06, black)
 
     # crew in orange vests and white helmets
-    for fx, fy in ((x + 12.4, y + 1.0), (x + 20.2, y + 6.8), (x + 25.6, y + 4.4), (x + 28.6, y + 8.0)):
+    for fx, fy in () if not crew else ((x + 12.4, y + 1.0), (x + 20.2, y + 6.8), (x + 25.6, y + 4.4), (x + 28.6, y + 8.0)):
         tiny_fig(b, fx, fy, zd + STUD_H, orange, white)
 
 
@@ -868,12 +868,12 @@ def _bob(ob, frames, amp=0.25, roll=0.02, phase=0.0, period=72):
         ob.keyframe_insert("rotation_euler", frame=f)
 
 
-def build_ship_asset(export_path=None):
+def build_ship_asset(export_path=None, crew=True):
     """Research ship + dinghy as standalone game assets at the origin. Optionally exports .glb."""
     coll = collection("Brick Ship", clear=True)
     M = {k: get_mat(v) for k, v in COL.items()}
     b = Builder(off=(-SHIP_LEN / 2, -5, 0))
-    build_research_ship(b, 0, 0, 0, M)
+    build_research_ship(b, 0, 0, 0, M, crew=crew)
     ship = b.finish("Research Ship", coll)
     d = Builder(off=(-3, -1.2, 0))
     build_dinghy(d, 0, 0, 0, M)

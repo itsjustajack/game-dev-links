@@ -73,20 +73,24 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--sky);font:16px/1
 <script type="module">
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 {
 const $ = id => document.getElementById(id);
 // ---- one wave formula, used by the GPU (sea + studs) and by the game (ship, crates)
 const WAVE = `
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float waveH(vec2 p, float t){
-  return 2.3 * sin(p.x * 0.045 + t * 0.8) * cos(p.y * 0.03 - t * 0.45)
-       + 1.1 * sin((p.x * 0.6 + p.y * 0.8) * 0.055 - t * 1.05)
+  return 1.6 * sin(p.x * 0.045 + t * 0.8) * cos(p.y * 0.03 - t * 0.45)
+       + 0.9 * sin((p.x * 0.6 + p.y * 0.8) * 0.055 - t * 1.05)
        + 0.45 * sin((p.y * 0.7 - p.x * 0.7) * 0.11 + t * 1.5);
 }
+float crest(vec2 p, float t){
+  float ph = dot(p, vec2(0.28, 0.96)) * 0.42 + 1.4 * sin(p.x * 0.05 + p.y * 0.02) - t * 1.3;
+  return 0.75 * sin(ph) + 0.12 * waveH(p, t) + 0.35 * (hash(floor(p / vec2(3.0, 1.0)) + 7.0) - 0.5);
+}
 `;
-const waveH = (x, z, t) => 2.3 * Math.sin(x * 0.045 + t * 0.8) * Math.cos(z * 0.03 - t * 0.45)
-  + 1.1 * Math.sin((x * 0.6 + z * 0.8) * 0.055 - t * 1.05)
+const waveH = (x, z, t) => 1.6 * Math.sin(x * 0.045 + t * 0.8) * Math.cos(z * 0.03 - t * 0.45)
+  + 0.9 * Math.sin((x * 0.6 + z * 0.8) * 0.055 - t * 1.05)
   + 0.45 * Math.sin((z * 0.7 - x * 0.7) * 0.11 + t * 1.5);
 
 const canvas = $('game');
@@ -94,26 +98,34 @@ const renderer = new THREE.WebGLRenderer({canvas, antialias: true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
-const SKY = new THREE.Color('#dff1fc');
-{ const c = document.createElement('canvas'); c.width = 4; c.height = 256;
-  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, '#8fcaf2'); gr.addColorStop(0.55, '#cfe9fb'); gr.addColorStop(1, '#e8f6fe');
-  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; scene.background = tex; }
-scene.fog = new THREE.Fog(SKY, 90, 330);
-const pm = new THREE.PMREMGenerator(renderer);
-scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.45;
-const camera = new THREE.PerspectiveCamera(55, 1, 0.5, 2000);
-scene.add(new THREE.HemisphereLight('#e6f5ff', '#3d7fc0', 1.6));
+const SKY = new THREE.Color('#b4cdeb');
 const sunDir = new THREE.Vector3(0.35, 0.42, -1).normalize();
-const sunL = new THREE.DirectionalLight('#fff3dd', 1.3); sunL.position.copy(sunDir).multiplyScalar(100); scene.add(sunL);
+const pm = new THREE.PMREMGenerator(renderer);
+{ const W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, '#2c66c4'); gr.addColorStop(0.28, '#4a86d8'); gr.addColorStop(0.44, '#8fb6e6'); gr.addColorStop(0.5, '#cfe0f3');
+  gr.addColorStop(0.52, '#bcd0e8'); gr.addColorStop(1, '#3f6fb8');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  const su = (Math.atan2(sunDir.z, sunDir.x) / (2 * Math.PI) + 0.5) * W, sv = (0.5 - Math.asin(sunDir.y) / Math.PI) * H;
+  const blob = (x, y, r, col) => { for (const dx of [-W, 0, W]) { const rg = g.createRadialGradient(x + dx, y, 0, x + dx, y, r);
+    rg.addColorStop(0, col); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(x + dx - r, y - r, 2 * r, 2 * r); } };
+  let sd = 11; const r1 = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 34; k++) { const x = r1() * W, y = H * (0.3 + r1() * 0.17), n = 4 + (r1() * 5 | 0);   // soft real clouds
+    for (let i = 0; i < n; i++) blob(x + (r1() - 0.5) * 70, y + (r1() - 0.5) * 12, 12 + r1() * 22, 'rgba(255,255,255,0.8)'); }
+  blob(su, sv, 130, 'rgba(255,236,190,0.5)'); blob(su, sv, 30, 'rgba(255,248,225,0.95)');
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.mapping = THREE.EquirectangularReflectionMapping;
+  scene.background = tex; scene.environment = pm.fromEquirectangular(tex).texture; }
+scene.fog = new THREE.Fog(SKY, 170, 560);
+scene.environmentIntensity = 0.75;
+const camera = new THREE.PerspectiveCamera(55, 1, 0.5, 2000);
+scene.add(new THREE.HemisphereLight('#d4e6ff', '#2a5aa8', 1.2));
+const sunL = new THREE.DirectionalLight('#fff1d6', 1.25); sunL.position.copy(sunDir).multiplyScalar(100); scene.add(sunL);
 
-// ---- brick sea: one big studded plate that bends with the swells (like Bailey's clip)
+// ---- brick sea (Bailey's reference): deep glossy blue tiles, raised studded plates along the wave crests
 const U = {uTime: {value: 0}};
-const SEA = 600, SEG = 200, STEP = SEA / SEG, W = 120;
+const SEA = 600, SEG = 200, STEP = SEA / SEG, W = 140;
 const seaGeo = new THREE.PlaneGeometry(SEA, SEA, SEG, SEG); seaGeo.rotateX(-Math.PI / 2);
-const seaMat = new THREE.MeshStandardMaterial({color: '#4ea6ea', roughness: 0.55});
+const seaMat = new THREE.MeshStandardMaterial({color: '#2c6bd0', roughness: 0.24});
 seaMat.onBeforeCompile = s => {
   s.uniforms.uTime = U.uTime;
   s.vertexShader = 'uniform float uTime;\nvarying vec2 vW;\n' + WAVE + s.vertexShader
@@ -122,21 +134,28 @@ seaMat.onBeforeCompile = s => {
       float hz = waveH(wp0 + vec2(0.0, 0.6), uTime) - waveH(wp0 - vec2(0.0, 0.6), uTime);
       vec3 objectNormal = normalize(vec3(-hx, 1.2, -hz));`)
     .replace('#include <begin_vertex>', 'vec3 transformed = position; transformed.y += waveH(wp0, uTime); vW = wp0;');
-  s.fragmentShader = 'varying vec2 vW;\n' + WAVE + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-    diffuseColor.rgb *= 0.93 + 0.12 * hash(floor(vW));
-    vec2 P = vec2(8.0, 16.0), dd = (0.5 - abs(fract(vW / P) - 0.5)) * P, aa = fwidth(vW) * 1.2;
-    vec2 ln = 1.0 - smoothstep(vec2(0.05), vec2(0.05) + aa, dd);
-    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.7, max(ln.x, ln.y));`);
+  s.fragmentShader = 'uniform float uTime;\nvarying vec2 vW;\n' + WAVE + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    vec2 tw = vec2(vW.x + 2.0 * mod(floor(vW.y / 2.0), 2.0), vW.y), P = vec2(4.0, 2.0);    // staggered 2x4 tiles
+    diffuseColor.rgb *= 0.95 + 0.09 * hash(floor(tw / P));
+    vec2 dd = (0.5 - abs(fract(tw / P) - 0.5)) * P, aa = fwidth(vW) * 1.2;
+    vec2 ln = 1.0 - smoothstep(vec2(0.03), vec2(0.03) + aa, dd);
+    float far = 1.0 - smoothstep(0.15, 0.6, max(aa.x, aa.y));
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.6, max(ln.x, ln.y) * 0.8 * far);
+    float cr = smoothstep(0.5, 0.75, crest(vW, uTime)) * smoothstep(60.0, 85.0, length(vW - cameraPosition.xz));
+    diffuseColor.rgb *= 1.0 - 0.25 * cr;`);
 };
 const sea = new THREE.Mesh(seaGeo, seaMat); scene.add(sea);
-const studGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 12); studGeo.translate(0, 0.1, 0);
-const studMat = new THREE.MeshStandardMaterial({color: '#62b4f0', roughness: 0.5});
+const plateG = new THREE.BoxGeometry(0.97, 0.2, 0.97); plateG.translate(0, 0.1, 0);
+const knobG = new THREE.CylinderGeometry(0.3, 0.3, 0.18, 10); knobG.translate(0, 0.29, 0);
+const studGeo = mergeGeometries([plateG, knobG]);
+const studMat = new THREE.MeshStandardMaterial({color: '#2864c8', roughness: 0.16});
 studMat.onBeforeCompile = s => {
   s.uniforms.uTime = U.uTime;
   s.vertexShader = 'uniform float uTime;\n' + WAVE + s.vertexShader.replace('#include <begin_vertex>', `
     vec2 ip = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz;
-    float show = step(0.22, hash(floor(ip))) * step(0.14, hash(floor(ip / 2.0) + 31.7));
-    vec3 transformed = position * show; transformed.y += waveH(ip, uTime);`);
+    float h = waveH(ip, uTime), c = crest(ip, uTime);
+    vec3 transformed = position * step(0.6, c);
+    transformed.y += step(0.15, position.y) * 0.2 * step(0.88, c) + h - 0.02;`);
 };
 const studs = new THREE.InstancedMesh(studGeo, studMat, W * W);
 { const m = new THREE.Matrix4(); let n = 0;
@@ -146,23 +165,25 @@ studs.frustumCulled = false; sea.frustumCulled = false; scene.add(studs);
 // ---- brick sky: round-brick clouds and the plus-shaped brick sun (they stay at the horizon)
 const sky = new THREE.Group(); scene.add(sky);
 const flat = (c, e) => new THREE.MeshStandardMaterial({color: c, emissive: e || 0x000000, roughness: 0.35, fog: false});
-const white = flat('#ffffff'), under = flat('#cfdcea');
+const white = flat('#ffffff'), under = flat('#a9bedb'), tube = flat('#8ca3c6');
+let cs = 5; const cr1 = () => (cs = (cs * 16807) % 2147483647) / 2147483647;
 function brickCloud(x, y, z, s) {
   const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s);
-  const rnd = () => Math.random();
-  for (let k = 0; k < 7; k++) {
-    const r = 2 + rnd() * 2.2, h = 1.2 * (1 + Math.floor(rnd() * 3));
-    const px = (rnd() - 0.5) * 12, pz = (rnd() - 0.5) * 4, py = rnd() * 1.2;
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), white); c.position.set(px, py + h / 2, pz); g.add(c);
-    const d = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), white);
-    d.scale.y = 0.6; d.position.set(px, py + h, pz); g.add(d);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 0.5, 32), under); base.scale.z = 0.45; g.add(base);
+  for (let i = 0; i < 9; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.2, 6, 16), tube);
+    t.rotation.x = Math.PI / 2; t.position.set(-7 + i * 1.75, -0.3, (cr1() - 0.5) * 2); g.add(t); }
+  for (let k = 0; k < 8; k++) {
+    const r = 1.5 + cr1() * 2.4, px = (cr1() - 0.5) * 13, pz = (cr1() - 0.5) * 4, n = 1 + (cr1() * 3 | 0);
+    for (let L = 0; L < n; L++) { const rr = r * (1 - 0.18 * L);
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, 1.0, 22), white); c.position.set(px, 0.75 + L, pz); g.add(c);
+      if (L === n - 1) { const d = new THREE.Mesh(new THREE.SphereGeometry(rr, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), white);
+        d.scale.y = 0.55; d.position.set(px, 1.25 + L, pz); g.add(d); } }
   }
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 0.6, 28), under); base.scale.z = 0.4; g.add(base);
   sky.add(g);
 }
-for (let k = 0; k < 11; k++) {
-  const a = (k / 11) * Math.PI * 2 + 0.3, d = 430 + Math.random() * 90;
-  if (Math.abs(a - Math.atan2(sunDir.x, -sunDir.z)) > 0.25) brickCloud(Math.sin(a) * d, 55 + Math.random() * 60, -Math.cos(a) * d, 2.6 + Math.random() * 1.5);
+for (let k = 0; k < 16; k++) {
+  const a = (k / 16) * Math.PI * 2 + 0.2, d = 380 + cr1() * 110;
+  if (Math.abs(a - Math.atan2(sunDir.x, -sunDir.z)) > 0.2) brickCloud(Math.sin(a) * d, 32 + cr1() * 55, -Math.cos(a) * d, 2.4 + cr1() * 1.6);
 }
 const sun = new THREE.Group(); sky.add(sun);
 { const glow = flat('#ffb000', '#ff9a00'), rim = flat('#ff7a00', '#ff5a00'), sg = new THREE.CylinderGeometry(0.3, 0.3, 0.18, 12);
@@ -216,40 +237,104 @@ const shipFail = () => { $('ld').textContent = 'The ship model could not load. R
   } catch (e) { shipFail(); }
 })();
 
-// ---- the player: a brick crew figure who walks the deck (third or first person) and takes the helm
-const CHAR = {skin: '#ffd23f', hair: '#f2cd37', cap: '#1b1b1b', hoodie: '#4a4f57', pocket: '#3a3e45', jeans: '#2f5fa8'};  // Bailey
-const DECK = 4.58, R = 0.3;                 // deck stud tops in the ship's frame; figure half-width
-const me = new THREE.Group(), P = {legs: [], arms: []}; ship.add(me);
-{ const m = c => new THREE.MeshStandardMaterial({color: c, roughness: 0.3});
-  const bx = (w, h, d, c, x, y, z, par = me) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m(c)); o.position.set(x, y, z); par.add(o); };
-  const cy = (r, h, c, x, y, z, par = me) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), m(c)); o.position.set(x, y, z); par.add(o); };
-  for (const s of [-1, 1]) {
-    const leg = new THREE.Group(); leg.position.set(0, 1.0, s * 0.21); me.add(leg); P.legs.push(leg);
-    bx(0.5, 0.95, 0.4, CHAR.jeans, 0, -0.5, 0, leg);
-    const arm = new THREE.Group(); arm.position.set(0, 2.0, s * 0.55); me.add(arm); P.arms.push(arm);
-    bx(0.3, 0.72, 0.26, CHAR.hoodie, 0, -0.32, 0, arm); cy(0.11, 0.18, CHAR.skin, 0, -0.74, 0, arm);
+// ---- brick minifigures, built like Bailey's real figure: sloped torso, round printed head, angled arms, C-hands
+const DECK = 4.58, R = 0.3;   // deck stud tops in the ship's frame; figure half-width
+const YEL = '#f5c518';
+function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+const plas = (c, map) => new THREE.MeshStandardMaterial({color: map ? '#ffffff' : c, map: map || null, roughness: 0.22});
+let fs = 3; const fr = () => (fs = (fs * 16807) % 2147483647) / 2147483647;
+function faceTex(bailey) {   // face printed on the front of the head (u = 0.25 of the wrap)
+  return canvasTex(512, 256, (g, w, h) => {
+    g.fillStyle = YEL; g.fillRect(0, 0, w, h);
+    const cx = w * 0.25, Y = v => (1 - v) * h;
+    g.strokeStyle = g.fillStyle = '#1a1208'; g.lineCap = 'round';
+    if (bailey) {
+      g.fillStyle = 'rgba(150,105,25,0.6)';                              // stubble, jaw and mustache shadow
+      for (let i = 0; i < 1400; i++) { const x = cx + (fr() - 0.5) * 130, v = 0.34 + fr() * 0.15, dx = Math.abs(x - cx);
+        const lip = v > 0.432 && v < 0.452 && dx < 22, mustache = v > 0.452 && v < 0.475 && dx < 18;
+        if ((v < 0.43 || mustache || (dx > 44 && v < 0.5)) && !lip) g.fillRect(x, Y(v), 1.7, 1.7); }
+      g.fillStyle = '#1a1208'; g.lineWidth = 6;
+      g.beginPath(); g.moveTo(cx - 34, Y(0.62)); g.lineTo(cx - 12, Y(0.595)); g.stroke();   // furrowed brow
+      g.beginPath(); g.moveTo(cx + 12, Y(0.615)); g.quadraticCurveTo(cx + 22, Y(0.64), cx + 33, Y(0.625)); g.stroke();
+      g.lineWidth = 3; g.beginPath(); g.moveTo(cx - 14, Y(0.445)); g.quadraticCurveTo(cx + 4, Y(0.43), cx + 17, Y(0.462)); g.stroke(); // smirk
+      g.lineWidth = 2; g.beginPath(); g.moveTo(cx + 27, Y(0.5)); g.quadraticCurveTo(cx + 31, Y(0.47), cx + 27, Y(0.445)); g.stroke();   // cheek line
+    } else {
+      g.lineWidth = 4; for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(cx + sx * 12, Y(0.615)); g.lineTo(cx + sx * 30, Y(0.62)); g.stroke(); }
+      g.lineWidth = 3; g.beginPath(); g.arc(cx, Y(0.49), 16, 0.35, Math.PI - 0.35); g.stroke();   // smile
+    }
+    g.fillStyle = '#1a1208'; for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(cx + sx * 21, Y(0.555), 5, 6.5, 0, 0, 7); g.fill(); }
+    g.fillStyle = '#ffffff'; for (const sx of [-1, 1]) { g.beginPath(); g.arc(cx + sx * 21 + 1.6, Y(0.568), 1.8, 0, 7); g.fill(); }
+  });
+}
+function vestTex(front) {   // Bailey's reddish-brown plaid sweater vest, V-neck, cream collar, tan bow tie, dark hem
+  return canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#7a3f26'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#4f2414'; g.lineWidth = 3;
+    for (let i = 10; i < w; i += 24) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); }
+    g.strokeStyle = 'rgba(150,80,50,0.6)'; g.lineWidth = 1;
+    for (let i = 22; i < w; i += 24) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); }
+    g.fillStyle = '#4a2010'; g.fillRect(0, h * 0.9, w, h * 0.1);                         // hem band
+    if (!front) return;
+    g.fillStyle = '#efe5cc'; g.beginPath(); g.moveTo(w * 0.3, 0); g.lineTo(w * 0.7, 0); g.lineTo(w * 0.5, h * 0.42); g.closePath(); g.fill();
+    g.strokeStyle = '#2a120a'; g.lineWidth = 7; g.stroke();
+    g.fillStyle = '#ffffff'; g.strokeStyle = '#8a7a5a'; g.lineWidth = 2;                  // collar points
+    for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(w * 0.5 + sx * w * 0.13, h * 0.01); g.lineTo(w * 0.5, h * 0.1); g.lineTo(w * 0.5 + sx * w * 0.06, h * 0.2); g.closePath(); g.fill(); g.stroke(); }
+    g.fillStyle = '#c4a466'; g.strokeStyle = '#5c4320'; g.lineWidth = 3;                  // bow tie
+    for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(w * 0.5, h * 0.12); g.lineTo(w * 0.5 + sx * w * 0.15, h * 0.04); g.lineTo(w * 0.5 + sx * w * 0.15, h * 0.22); g.closePath(); g.fill(); g.stroke(); }
+    g.beginPath(); g.arc(w * 0.5, h * 0.13, 9, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = '#9a9aa0'; g.beginPath(); g.arc(w * 0.5, h * 0.3, 4, 0, 7); g.fill();  // shirt button
+  });
+}
+function hiVisTex(front) {  // crew: orange safety vest with yellow reflective stripes over a white shirt
+  return canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#ff6a00'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ffe14d'; g.fillRect(0, h * 0.55, w, h * 0.08); g.fillRect(0, h * 0.75, w, h * 0.08);
+    if (front) { g.fillStyle = '#f4f4f4'; g.beginPath(); g.moveTo(w * 0.34, 0); g.lineTo(w * 0.66, 0); g.lineTo(w * 0.5, h * 0.36); g.closePath(); g.fill();
+      g.fillStyle = '#c8c8c8'; g.fillRect(w * 0.49, h * 0.36, w * 0.02, h * 0.64); }
+  });
+}
+const phoneTex = canvasTex(64, 128, (g, w, h) => {
+  g.fillStyle = '#0d0d10'; g.fillRect(0, 0, w, h); g.fillStyle = '#9fd0ff'; g.fillRect(6, 14, w - 12, h - 28);
+  g.fillStyle = '#1f5fbf'; for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) g.fillRect(11 + i * 15, 20 + j * 18, 11, 12);
+});
+const headGeo = new THREE.LatheGeometry([[0, -.25], [.2, -.25], [.26, -.235], [.285, -.2], [.29, -.15], [.29, -.05], [.29, .05], [.29, .15],
+  [.285, .2], [.26, .235], [.2, .25], [0, .25]].map(q => new THREE.Vector2(q[0], q[1])), 32);
+const torsoGeo = (() => { const gm = new THREE.BoxGeometry(0.48, 0.77, 1.2), q = gm.attributes.position;
+  for (let i = 0; i < q.count; i++) if (q.getY(i) > 0) q.setZ(i, q.getZ(i) * 0.78);
+  gm.computeVertexNormals(); return gm; })();
+const handGeo = new THREE.TorusGeometry(0.085, 0.045, 8, 16, Math.PI * 1.5);
+function makeFig(o) {   // o: face, front, back, top, arm, legs, hat?, phone?
+  const f = new THREE.Group(), Pp = {legs: [], arms: []}, skin = plas(YEL), legM = plas(o.legs);
+  const add = (geo, mat, x, y, z, par = f) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); par.add(m); return m; };
+  for (const sd of [-1, 1]) {
+    const leg = new THREE.Group(); leg.position.set(0, 0.8, sd * 0.3); f.add(leg); Pp.legs.push(leg);
+    add(new THREE.BoxGeometry(0.48, 0.66, 0.56), legM, 0, -0.33, 0, leg);
+    add(new THREE.BoxGeometry(0.58, 0.14, 0.56), legM, 0.05, -0.73, 0, leg);
+    const arm = new THREE.Group(); arm.position.set(0, 1.62, sd * 0.5); arm.rotation.x = -sd * 0.16; f.add(arm); Pp.arms.push(arm);
+    add(new THREE.CylinderGeometry(0.11, 0.13, 0.6, 14), plas(o.arm), 0.03, -0.26, 0, arm);
+    add(new THREE.CylinderGeometry(0.06, 0.06, 0.1, 10), skin, 0.06, -0.6, 0, arm);
+    add(handGeo, skin, 0.1, -0.7, 0, arm).rotation.set(0, Math.PI / 2, -0.5);
   }
-  bx(0.5, 0.2, 0.84, CHAR.jeans, 0, 1.1, 0); bx(0.5, 0.9, 0.84, CHAR.hoodie, 0, 1.65, 0);   // jeans hips, hoodie
-  bx(0.04, 0.28, 0.52, CHAR.pocket, 0.26, 1.42, 0);                                            // front pocket
-  for (const s of [-1, 1]) bx(0.03, 0.3, 0.03, '#f4f4f4', 0.265, 1.93, s * 0.1);              // drawstrings
-  bx(0.24, 0.24, 0.74, CHAR.hoodie, -0.22, 2.2, 0);                                            // hood behind the neck
-  cy(0.15, 0.12, CHAR.skin, 0, 2.15, 0);
-  const head = new THREE.Group(); head.position.y = 2.45; me.add(head);
-  cy(0.3, 0.5, CHAR.skin, 0, 0, 0, head);
-  for (const s of [-1, 1]) bx(0.04, 0.09, 0.07, '#111111', 0.3, 0.1, s * 0.11, head);       // eyes
-  bx(0.04, 0.035, 0.18, '#111111', 0.3, -0.01, 0, head);                                       // smile
-  const shell = (r, h, y, mid, span, c) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24, 1, true, mid - span / 2, span),
-    new THREE.MeshStandardMaterial({color: c, roughness: 0.4, side: THREE.DoubleSide})); o.position.y = y; head.add(o); };
-  shell(0.315, 0.2, -0.15, Math.PI / 2, 3.4, CHAR.hair);                                      // blonde beard round the jaw
-  shell(0.32, 0.24, 0.12, -Math.PI / 2, 3.9, CHAR.hair);                                      // hair under the cap
-  cy(0.33, 0.18, CHAR.cap, 0, 0.32, 0, head);                                                 // black cap
-  { const d = new THREE.Mesh(new THREE.SphereGeometry(0.33, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), m(CHAR.cap)); d.scale.y = 0.5; d.position.y = 0.41; head.add(d); }
-  bx(0.34, 0.04, 0.48, CHAR.cap, 0.4, 0.25, 0, head);                                         // cap brim
-  me.scale.setScalar(0.85); }
+  add(new THREE.BoxGeometry(0.48, 0.18, 1.18), legM, 0, 0.89, 0);                                  // hips
+  add(torsoGeo, [plas(0, o.front), plas(0, o.back), plas(o.top), plas(o.top), plas(0, o.back), plas(0, o.back)], 0, 1.365, 0);
+  add(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 16), skin, 0, 1.79, 0);                          // neck
+  add(headGeo, plas(0, o.face), 0, 2.08, 0);
+  add(new THREE.CylinderGeometry(0.15, 0.15, 0.09, 16), skin, 0, 2.37, 0);                          // head stud
+  if (o.hat) { add(new THREE.SphereGeometry(0.34, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), plas(o.hat), 0, 2.17, 0).scale.y = 0.78;
+    add(new THREE.CylinderGeometry(0.38, 0.38, 0.05, 22), plas(o.hat), 0, 2.17, 0); }
+  if (o.phone) add(new THREE.BoxGeometry(0.05, 0.34, 0.19), [plas(0, phoneTex)].concat(Array(5).fill(plas('#0d0d10'))), 0.2, -0.75, 0, Pp.arms[1]);
+  f.userData.P = Pp; return f;
+}
+const me = makeFig({face: faceTex(true), front: vestTex(true), back: vestTex(false), top: '#7a3f26', arm: '#efe0b0', legs: '#a8916a', phone: true});
+const P = me.userData.P; ship.add(me);
+const crewLook = {face: faceTex(false), front: hiVisTex(true), back: hiVisTex(false), top: '#ff6a00', arm: '#f4f4f4', legs: '#1d2a4d', hat: '#f4f4f4'};
+const CREW = [[-7.5, -2.6, Math.PI / 2], [-1.5, -2.0, 0], [3.9, 0.4, Math.PI], [6.9, -3.2, Math.PI / 2]];
+for (const [x, z, yaw] of CREW) { const c = makeFig(crewLook); c.position.set(x, DECK, z); c.rotation.y = yaw; ship.add(c); }
 // deck parts in the ship's frame: [x0, x1, z0, z1, height above deck]
 const OB = [[-22, -10, -4.2, 4.2, 9], [-9, -6, -1.5, 1.5, 3.6], [-0.5, 2.5, -1.5, 1.5, 6], [-9, 9.2, 3.0, 4.2, 1.45],
-  [-5, -3, -4, -2.6, 1.9], [6.6, 10.2, -0.45, 0.45, 3.2], [9.8, 13.8, -1.15, 1.15, 3.4],
-  [-1.8, -1.2, -2.2, -1.8, 2.2], [3.6, 4.2, 0.2, 0.6, 2.2], [6.6, 7.2, -3.4, -3.0, 2.2]];
+  [-5, -3, -4, -2.6, 1.9], [6.6, 10.2, -0.45, 0.45, 3.2], [9.8, 13.8, -1.15, 1.15, 3.4]];
+for (const [x, z] of CREW) OB.push([x - 0.35, x + 0.35, z - 0.6, z + 0.6, 2.4]);
 const PADC = {x: 11.5, z: 0, r: 3.4, top: 0.45};
 const inOb = (o, x, z) => x > o[0] - R && x < o[1] + R && z > o[2] - R && z < o[3] + R;
 const groundAt = (x, z, f) => { let g = 0;
