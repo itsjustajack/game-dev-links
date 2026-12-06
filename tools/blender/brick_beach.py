@@ -666,7 +666,7 @@ def wave_h(x, y, t=0.0):
     """Programmed brick waves: a long diagonal swell plus two smaller cross-waves.
     Returns roughly -1.5 .. 1.5. Change t to move the waves (for animation)."""
     a = math.radians(12)
-    u = y * math.cos(a) + x * math.sin(a)
+    u = y * math.cos(a) + x * math.sin(a) + 2.2 * math.sin(x * 0.11 + 0.4 * y * 0.05)  # wiggly wave rows
     return (0.9 * math.sin(u * 0.42 - t)
             + 0.35 * math.sin(u * 0.9 + x * 0.15 + 1.3 - 1.7 * t)
             + 0.25 * math.sin(x * 0.21 - y * 0.13 + 0.5 * t))
@@ -707,7 +707,7 @@ def _sky_gradient(world, horizon, zenith, strength=1.0):
     nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
     e = ramp.color_ramp.elements
     e[0].position, e[0].color = 0.0, horizon
-    e[1].position, e[1].color = 0.45, zenith
+    e[1].position, e[1].color = 0.22, zenith
     bg.inputs["Strength"].default_value = strength
 
 
@@ -746,7 +746,7 @@ def setup_cinematic_render(scene, samples=96):
     try:
         vs.view_transform = "AgX"
         looks = [i.identifier for i in vs.bl_rna.properties["look"].enum_items]
-        for want in ("AgX - Medium High Contrast", "Medium High Contrast"):
+        for want in ("AgX - Punchy", "Punchy", "AgX - Medium High Contrast", "Medium High Contrast"):
             if want in looks:
                 vs.look = want
                 break
@@ -778,7 +778,7 @@ def build_cinematic_sea(seed=5, wave_time=0.0, size=1.0):
             far = min(max(y, 0) / y_end, 1.0) ** 1.4 * 0.85
             while x < half:
                 hgt = wave_h(x + cell / 2, y + cell / 2, wave_time)
-                level = max(0, min(3, int(round((hgt - 0.35) * 2))))
+                level = max(0, min(3, int(round((hgt - 0.15) * 2))))
                 if level == 0:
                     sea.box(x, y, 0, cell, cell, PLATE, mat(0, far), False)
                 else:
@@ -792,24 +792,24 @@ def build_cinematic_sea(seed=5, wave_time=0.0, size=1.0):
     far_sea.finish("Far Sea", coll)
 
     clouds = Builder()
-    white = get_mat((0.92, 0.93, 0.95, 1), rough=0.35)
-    under = get_mat((0.55, 0.62, 0.75, 1), rough=0.35)
-    n = max(4, int(26 * size))
+    white = get_mat((0.92, 0.93, 0.95, 1), emit=0.35, rough=0.35)  # slight glow = bright sky fill
+    under = get_mat((0.62, 0.7, 0.85, 1), emit=0.2, rough=0.35)
+    n = max(4, int(34 * size))
     for i in range(n):
         if i < n // 2:  # low cloud bank along the horizon
-            cy = random.uniform(140, 230) * size + 20
+            cy = random.uniform(110, 200) * size + 20
             cx = random.uniform(-0.9, 0.9) * cy
-            cz = random.uniform(10, 16) * max(size, 0.3)
-            s = random.uniform(3.5, 6)
+            cz = random.uniform(9, 15) * max(size, 0.3)
+            s = random.uniform(5, 9)
         else:           # bigger clouds higher up
-            cy = random.uniform(40, 140) * size + 20
+            cy = random.uniform(30, 100) * size + 20
             cx = random.uniform(-1.0, 1.0) * cy
-            cz = random.uniform(16, 34) * max(size, 0.3)
-            s = random.uniform(2.5, 5)
+            cz = random.uniform(16, 32) * max(size, 0.3)
+            s = random.uniform(4, 8)
         round_cloud(clouds, cx, cy, cz, s * max(size, 0.4), white, under)
     clouds.finish("Brick Clouds", coll)
 
-    sun_pos = Vector((70 * size + 10, 260 * size + 20, 40 * max(size, 0.3)))
+    sun_pos = Vector((55 * size + 10, 200 * size + 20, 34 * max(size, 0.3)))
     sun = Builder(off=(-3, -3, 0))
     glow = get_mat((1.0, 0.62, 0.05, 1), emit=25.0)
     rim = get_mat((1.0, 0.45, 0.02, 1), emit=10.0)
@@ -817,7 +817,7 @@ def build_cinematic_sea(seed=5, wave_time=0.0, size=1.0):
     for x, y, w, d in [(2, 0, 2, 1), (2, 5, 2, 1), (0, 2, 1, 2), (5, 2, 1, 2)]:
         sun.box(x, y, 0, w, d, BRICK, rim)
     sun_ob = sun.finish("Brick Sun", coll, loc=sun_pos, rot=(math.pi / 2, 0, 0))
-    sun_ob.scale = (2.2, 2.2, 2.2)
+    sun_ob.scale = (4.5, 4.5, 4.5)
 
     light = bpy.data.objects.new("CinemaSunLight", bpy.data.lights.new("CinemaSunLight", "SUN"))
     light.data.energy, light.data.color, light.data.angle = 4.0, (1.0, 0.9, 0.75), math.radians(1.5)
@@ -826,9 +826,9 @@ def build_cinematic_sea(seed=5, wave_time=0.0, size=1.0):
 
     world = bpy.context.scene.world or bpy.data.worlds.new("World")
     bpy.context.scene.world = world
-    _sky_gradient(world, (0.95, 0.93, 0.9, 1), (0.16, 0.36, 0.85, 1), 1.0)
+    _sky_gradient(world, (0.9, 0.92, 0.95, 1), (0.06, 0.26, 0.85, 1), 1.3)
 
-    _cinematic_camera(coll, (0, -5, 2.4), (6, 60, 9), focus=16)
+    _cinematic_camera(coll, (0, -5, 2.6), (6, 60, 14), focus=16)
     setup_cinematic_render(bpy.context.scene)
     return coll
 
