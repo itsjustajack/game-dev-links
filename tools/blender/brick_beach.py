@@ -839,7 +839,23 @@ def round_cloud(b, cx, cy, cz, s, white, under):
             round_studs(b, px, py, z + r * 0.8 - 0.1, max(1.0, r * 0.35), white)
 
 
-def _sky_gradient(world, horizon, zenith, strength=1.0):
+def _mix_node(nt, blend, fac, a, b):
+    """RGBA mix node (works in Blender 3.4 - 5.x). a/b are sockets or RGBA tuples."""
+    nd = nt.nodes.new("ShaderNodeMix")
+    nd.data_type, nd.blend_type = "RGBA", blend
+    sa = [i for i in nd.inputs if i.name == "A" and i.type == "RGBA"][0]
+    sb = [i for i in nd.inputs if i.name == "B" and i.type == "RGBA"][0]
+    for sock, v in ((nd.inputs["Factor"], fac), (sa, a), (sb, b)):
+        if isinstance(v, (int, float, tuple)):
+            sock.default_value = v
+        else:
+            nt.links.new(v, sock)
+    return [o for o in nd.outputs if o.type == "RGBA"][0]
+
+
+def _sky_gradient(world, horizon, zenith, strength=1.0, sun_dir=None, soft_clouds=False):
+    """Sky: pale horizon to blue zenith, optional warm glow around the sun and
+    soft painted clouds behind the brick ones (like the reference photo)."""
     world.use_nodes = True
     nt = world.node_tree
     for n in list(nt.nodes):
@@ -849,11 +865,51 @@ def _sky_gradient(world, horizon, zenith, strength=1.0):
     out = nt.nodes.new("ShaderNodeOutputWorld")
     nt.links.new(tc.outputs["Generated"], sep.inputs[0])
     nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
-    nt.links.new(ramp.outputs["Color"], bg.inputs["Color"])
-    nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
     e = ramp.color_ramp.elements
     e[0].position, e[0].color = 0.0, horizon
     e[1].position, e[1].color = 0.22, zenith
+    color = ramp.outputs["Color"]
+    if soft_clouds:
+        noise = nt.nodes.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = 2.5
+        noise.inputs["Detail"].default_value = 8
+        noise.inputs["Roughness"].default_value = 0.6
+        nt.links.new(tc.outputs["Generated"], noise.inputs["Vector"])
+        puff = nt.nodes.new("ShaderNodeValToRGB")
+        puff.color_ramp.elements[0].position, puff.color_ramp.elements[0].color = 0.52, (0, 0, 0, 1)
+        puff.color_ramp.elements[1].position, puff.color_ramp.elements[1].color = 0.68, (1, 1, 1, 1)
+        nt.links.new(noise.outputs["Fac"], puff.inputs["Fac"])
+        band = nt.nodes.new("ShaderNodeValToRGB")  # clouds only in a band above the horizon
+        be = band.color_ramp.elements
+        be[0].position, be[0].color = 0.02, (0, 0, 0, 1)
+        be[1].position, be[1].color = 0.6, (0, 0, 0, 1)
+        mid = be.new(0.12)
+        mid.color = (0.85, 0.85, 0.85, 1)
+        nt.links.new(sep.outputs["Z"], band.inputs["Fac"])
+        mask = nt.nodes.new("ShaderNodeMath")
+        mask.operation = "MULTIPLY"
+        nt.links.new(puff.outputs["Color"], mask.inputs[0])
+        nt.links.new(band.outputs["Color"], mask.inputs[1])
+        color = _mix_node(nt, "MIX", mask.outputs[0], color, (0.97, 0.97, 0.98, 1))
+    if sun_dir is not None:
+        norm = nt.nodes.new("ShaderNodeVectorMath")
+        norm.operation = "NORMALIZE"
+        nt.links.new(tc.outputs["Generated"], norm.inputs[0])
+        dot = nt.nodes.new("ShaderNodeVectorMath")
+        dot.operation = "DOT_PRODUCT"
+        nt.links.new(norm.outputs["Vector"], dot.inputs[0])
+        dot.inputs[1].default_value = tuple(Vector(sun_dir).normalized())
+        clamp = nt.nodes.new("ShaderNodeMath")
+        clamp.operation = "MAXIMUM"
+        nt.links.new(dot.outputs["Value"], clamp.inputs[0])
+        clamp.inputs[1].default_value = 0.0
+        powr = nt.nodes.new("ShaderNodeMath")
+        powr.operation = "POWER"
+        nt.links.new(clamp.outputs[0], powr.inputs[0])
+        powr.inputs[1].default_value = 40.0
+        color = _mix_node(nt, "ADD", powr.outputs[0], color, (1.0, 0.75, 0.4, 1))
+    nt.links.new(color, bg.inputs["Color"])
+    nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
     bg.inputs["Strength"].default_value = strength
 
 
@@ -1033,6 +1089,10 @@ def build_cinematic_sea(seed=5, wave_time=0.0, size=1.0, speed=1.2, seconds=10, 
     far_sea.box(-2000, y_end, -0.1, 4000, 3000, PLATE, mat(0, 0.9), False)
     far_sea.finish("Far Sea", coll)
 
+    cam_loc = Vector((0, -5, 2.6))
+    sun_pos = Vector((45 * size + 10, 130 * size + 20, 50 * max(size, 0.3)))
+    sun_dir = (sun_pos - cam_loc).normalized()
+
     clouds = Builder()
     white = get_mat((0.92, 0.93, 0.95, 1), emit=0.35, rough=0.35)  # slight glow = bright sky fill
     under = get_mat((0.62, 0.7, 0.85, 1), emit=0.2, rough=0.35)
@@ -1048,13 +1108,15 @@ def build_cinematic_sea(seed=5, wave_time=0.0, size=1.0, speed=1.2, seconds=10, 
             cx = random.uniform(-1.0, 1.0) * cy
             cz = random.uniform(16, 32) * max(size, 0.3)
             s = random.uniform(4, 8)
+        to_cloud = (Vector((cx, cy, cz)) - cam_loc).normalized()
+        if to_cloud.dot(sun_dir) > math.cos(math.radians(13)):
+            continue  # keep the sun clear, like the photo
         round_cloud(clouds, cx, cy, cz, s * max(size, 0.4), white, under)
     clouds.finish("Brick Clouds", coll)
 
-    sun_pos = Vector((50 * size + 10, 200 * size + 20, 62 * max(size, 0.3)))
     sun = Builder(off=(-3, -3, 0))
-    glow = get_mat((1.0, 0.55, 0.0, 1), emit=4.0)
-    rim = get_mat((1.0, 0.3, 0.0, 1), emit=2.5)
+    glow = get_mat((1.0, 0.6, 0.0, 1), emit=1.6)
+    rim = get_mat((1.0, 0.35, 0.0, 1), emit=1.0)
     sun.box(1, 1, 0, 4, 4, BRICK, glow)
     for x, y, w, d in [(2, 0, 2, 1), (2, 5, 2, 1), (0, 2, 1, 2), (5, 2, 1, 2)]:
         sun.box(x, y, 0, w, d, BRICK, rim)
@@ -1062,7 +1124,7 @@ def build_cinematic_sea(seed=5, wave_time=0.0, size=1.0, speed=1.2, seconds=10, 
     for x, y, w, d in [(1, -1, 4, 1), (1, 6, 4, 1), (-1, 1, 1, 4), (6, 1, 1, 4)]:
         sun.box(x, y, -PLATE, w, d, PLATE, rim)                   # stepped outer ring
     sun_ob = sun.finish("Brick Sun", coll, loc=sun_pos, rot=(math.pi / 2, 0, 0))
-    sun_ob.scale = (4.5, 4.5, 4.5)
+    sun_ob.scale = (3.2, 3.2, 3.2)
 
     light = bpy.data.objects.new("CinemaSunLight", bpy.data.lights.new("CinemaSunLight", "SUN"))
     light.data.energy, light.data.color, light.data.angle = 4.0, (1.0, 0.9, 0.75), math.radians(1.5)
@@ -1071,9 +1133,9 @@ def build_cinematic_sea(seed=5, wave_time=0.0, size=1.0, speed=1.2, seconds=10, 
 
     world = bpy.context.scene.world or bpy.data.worlds.new("World")
     bpy.context.scene.world = world
-    _sky_gradient(world, (0.9, 0.92, 0.95, 1), (0.06, 0.26, 0.85, 1), 1.3)
+    _sky_gradient(world, (0.9, 0.92, 0.95, 1), (0.06, 0.26, 0.85, 1), 1.3, sun_dir=sun_dir, soft_clouds=True)
 
-    _cinematic_camera(coll, (0, -5, 2.6), (6, 60, 14), focus=16)
+    _cinematic_camera(coll, tuple(cam_loc), (6, 60, 14), focus=16)
     scene = bpy.context.scene
     setup_cinematic_render(scene)
     scene.render.fps = 24
